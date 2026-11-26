@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calculadora de cobertura ofensiva: elige los tipos de hasta 4 ataques y mira contra qué tipos son súper eficaces.">
+<title>Cobertura de tipos</title>
+<style>
+  :root {
+    --fondo: #f4f5f7;
+    --tarjeta: #ffffff;
+    --texto: #1c2128;
+    --suave: #5f6b7a;
+    --borde: #e2e6eb;
+    --x4: #0f8a5f;
+    --x2: #2fa66b;
+    --x1: #8a94a3;
+    --xmedio: #e0892b;
+    --xcuarto: #d0622b;
+    --x0: #c93c3c;
+    --radio: 14px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #12161c; --tarjeta: #1b212a; --texto: #e8ecf1; --suave: #98a3b3; --borde: #2a323d; --x1: #7d8796; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); line-height: 1.45; }
+  .contenedor { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); letter-spacing: -.01em; }
+  header p { margin: 6px 0 0; color: var(--suave); }
+
+  .tarjeta {
+    background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
+    padding: 18px; margin-top: 18px;
+  }
+  .tarjeta h2 { margin: 0 0 12px; font-size: 18px; }
+  .tarjeta h2 small { font-weight: 400; color: var(--suave); font-size: 14px; }
+
+  /* Chips de tipo */
+  .tipo {
+    --c: #999; --t: #fff;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px; border: 0;
+    background: var(--c); color: var(--t);
+    font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .tipo.peque { padding: 2px 9px; font-size: 12.5px; }
+
+  /* Ranuras de ataques */
+  .ranuras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ranura {
+    min-height: 52px; border-radius: 12px; border: 2px dashed var(--borde);
+    display: flex; align-items: center; justify-content: center; padding: 6px;
+    color: var(--suave); font-size: 14px;
+  }
+  .ranura.llena { border-style: solid; border-color: transparent; padding: 0; }
+  .ranura .tipo { width: 100%; height: 100%; min-height: 52px; border-radius: 12px; font-size: 16px; cursor: pointer; }
+  .ranura .tipo .x { opacity: .8; font-weight: 400; }
+
+  .selector { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 16px; }
+  .selector .tipo { padding: 10px 6px; cursor: pointer; transition: transform .1s, opacity .2s, box-shadow .2s; }
+  .selector .tipo:hover { transform: translateY(-1px); }
+  .selector .tipo[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tarjeta), 0 0 0 5px var(--texto); }
+  .selector .tipo:disabled { opacity: .35; cursor: default; transform: none; }
+  .barra-acciones { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .boton {
+    padding: 8px 14px; border-radius: 10px; border: 1px solid var(--borde);
+    background: transparent; color: var(--texto); font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .boton:hover { background: color-mix(in srgb, var(--texto) 6%, transparent); }
+  .ayuda { color: var(--suave); font-size: 13px; }
+
+  /* Resumen */
+  .resumen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .cifra { border: 1px solid var(--borde); border-radius: 12px; padding: 14px; }
+  .cifra .grande { font-size: 30px; font-weight: 700; }
+  .cifra .grande span { font-size: 16px; color: var(--suave); font-weight: 500; }
+  .cifra .etq { color: var(--suave); font-size: 13.5px; }
+  .barra-reparto { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 10px; background: var(--borde); }
+  .barra-reparto div { height: 100%; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; color: var(--suave); }
+  .leyenda i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+  /* Sugerencias */
+  .sugerencias { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sugerencia {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px;
+    border: 1px solid var(--borde); border-radius: 12px; background: transparent; color: var(--texto);
+    font: inherit; font-size: 14px; cursor: pointer; text-align: left;
+  }
+  .sugerencia:hover { border-color: var(--suave); }
+  .sugerencia b { color: var(--x2); }
+
+  /* Pestañas */
+  .pestanas { display: flex; gap: 6px; border-bottom: 1px solid var(--borde); margin-bottom: 14px; }
+  .pestana {
+    padding: 10px 14px; border: 0; background: none; color: var(--suave);
+    font: inherit; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  }
+  .pestana[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--texto); }
+
+  .aviso-frenan {
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+    background: color-mix(in srgb, var(--x0) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--x0) 35%, transparent);
+  }
+  .aviso-frenan.ok {
+    background: color-mix(in srgb, var(--x2) 10%, transparent);
+    border-color: color-mix(in srgb, var(--x2) 35%, transparent);
+  }
+  .aviso-frenan h3 { margin: 0 0 8px; font-size: 15px; }
+
+  /* Grupos de resultados */
+  .grupo { margin-bottom: 18px; }
+  .grupo > h3 {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 15px;
+  }
+  .mult {
+    display: inline-grid; place-items: center; min-width: 42px; padding: 2px 8px; border-radius: 8px;
+    color: #fff; font-weight: 700; font-size: 13.5px;
+  }
+  .m4 { background: var(--x4); } .m2 { background: var(--x2); } .m1 { background: var(--x1); }
+  .m05 { background: var(--xmedio); } .m025 { background: var(--xcuarto); } .m0 { background: var(--x0); }
+  .filas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
+  .fila {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--texto) 4%, transparent);
+  }
+  .defensor { display: flex; gap: 4px; }
+  .gracias { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--suave); }
+  .ver-mas { margin-top: 8px; }
+  .vacio { color: var(--suave); font-size: 14px; margin: 0; }
+
+  footer { margin-top: 28px; color: var(--suave); font-size: 12.5px; text-align: center; }
+
+  @media (max-width: 640px) {
+    .selector { grid-template-columns: repeat(3, 1fr); }
+    .ranuras { grid-template-columns: repeat(2, 1fr); }
+    .resumen { grid-template-columns: 1fr; }
+    .filas { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="contenedor">
+  <header>
+    <h1>Cobertura de tipos</h1>
+    <p>Elige los tipos de hasta 4 ataques y mira a qué tipos golpean de forma súper eficaz, y gracias a qué ataque.</p>
+  </header>
+
+  <section class="tarjeta">
+    <h2>Tus ataques <small id="cuantos">(0/4)</small></h2>
+    <div class="ranuras" id="ranuras"></div>
+    <div class="selector" id="selector" role="group" aria-label="Tipos de ataque"></div>
+    <div class="barra-acciones">
+      <span class="ayuda">Toca un tipo para añadirlo o quitarlo.</span>
+      <span>
+        <button class="boton" id="btn-copiar">Copiar enlace</button>
+        <button class="boton" id="btn-limpiar">Limpiar</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="tarjeta" id="tarjeta-sugerencias" hidden>
+    <h2>Mejor tipo para añadir <small>(más combinaciones dobles cubiertas)</small></h2>
+    <div class="sugerencias" id="sugerencias"></div>
+  </section>
+
+  <section class="tarjeta" id="tarjeta-resultados" hidden>
+    <h2>Resumen</h2>
+    <div class="resumen" id="resumen"></div>
+  </section>
+
+  <section class="tarjeta" id="tarjeta-detalle" hidden>
+    <div class="pestanas" role="tablist">
+      <button class="pestana" role="tab" id="tab-simples" aria-selected="true">Tipos simples (18)</button>
+      <button class="pestana" role="tab" id="tab-dobles" aria-selected="false">Tipos dobles (153)</button>
+    </div>
+    <div id="detalle"></div>
+  </section>
+
+  <footer>
+    Tabla de tipos de la 6.ª generación en adelante (con Hada). Solo tiene en cuenta los tipos: no habilidades, objetos ni ataques con efectos especiales.<br>
+    Proyecto de aficionado, sin relación con Nintendo, Game Freak ni The Pokémon Company.
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- Tipos y tabla de eficacia (atacante → defensor) ---------- */
+const TIPOS = [
+  { id: 'normal',    nombre: 'Normal',    color: '#A8A77A' },
+  { id: 'fuego',     nombre: 'Fuego',     color: '#EE8130' },
+  { id: 'agua',      nombre: 'Agua',      color: '#6390F0' },
+  { id: 'electrico', nombre: 'Eléctrico', color: '#F7D02C' },
+  { id: 'planta',    nombre: 'Planta',    color: '#7AC74C' },
+  { id: 'hielo',     nombre: 'Hielo',     color: '#96D9D6' },
+  { id: 'lucha',     nombre: 'Lucha',     color: '#C22E28' },
+  { id: 'veneno',    nombre: 'Veneno',    color: '#A33EA1' },
+  { id: 'tierra',    nombre: 'Tierra',    color: '#E2BF65' },
+  { id: 'volador',   nombre: 'Volador',   color: '#A98FF3' },
+  { id: 'psiquico',  nombre: 'Psíquico',  color: '#F95587' },
+  { id: 'bicho',     nombre: 'Bicho',     color: '#A6B91A' },
+  { id: 'roca',      nombre: 'Roca',      color: '#B6A136' },
+  { id: 'fantasma',  nombre: 'Fantasma',  color: '#735797' },
+  { id: 'dragon',    nombre: 'Dragón',    color: '#6F35FC' },
+  { id: 'siniestro', nombre: 'Siniestro', color: '#705746' },
+  { id: 'acero',     nombre: 'Acero',     color: '#B7B7CE' },
+  { id: 'hada',      nombre: 'Hada',      color: '#D685AD' }
+];
+const POR_ID = Object.fromEntries(TIPOS.map(t => [t.id, t]));
+
+// Solo los valores distintos de ×1
+const TABLA = {
+  normal:    { roca: .5, acero: .5, fantasma: 0 },
+  fuego:     { planta: 2, hielo: 2, bicho: 2, acero: 2, fuego: .5, agua: .5, roca: .5, dragon: .5 },
+  agua:      { fuego: 2, tierra: 2, roca: 2, agua: .5, planta: .5, dragon: .5 },
+  electrico: { agua: 2, volador: 2, electrico: .5, planta: .5, dragon: .5, tierra: 0 },
+  planta:    { agua: 2, tierra: 2, roca: 2, fuego: .5, planta: .5, veneno: .5, volador: .5, bicho: .5, dragon: .5, acero: .5 },
+  hielo:     { planta: 2, tierra: 2, volador: 2, dragon: 2, fuego: .5, agua: .5, hielo: .5, acero: .5 },
+  lucha:     { normal: 2, hielo: 2, roca: 2, siniestro: 2, acero: 2, veneno: .5, volador: .5, psiquico: .5, bicho: .5, hada: .5, fantasma: 0 },
+  veneno:    { planta: 2, hada: 2, veneno: .5, tierra: .5, roca: .5, fantasma: .5, acero: 0 },
+  tierra:    { fuego: 2, electrico: 2, veneno: 2, roca: 2, acero: 2, planta: .5, bicho: .5, volador: 0 },
+  volador:   { planta: 2, lucha: 2, bicho: 2, electrico: .5, roca: .5, acero: .5 },
+  psiquico:  { lucha: 2, veneno: 2, psiquico: .5, acero: .5, siniestro: 0 },
+  bicho:     { planta: 2, psiquico: 2, siniestro: 2, fuego: .5, lucha: .5, veneno: .5, volador: .5, fantasma: .5, acero: .5, hada: .5 },
+  roca:      { fuego: 2, hielo: 2, volador: 2, bicho: 2, lucha: .5, tierra: .5, acero: .5 },
+  fantasma:  { psiquico: 2, fantasma: 2, siniestro: .5, normal: 0 },
+  dragon:    { dragon: 2, acero: .5, hada: 0 },
+  siniestro: { psiquico: 2, fantasma: 2, lucha: .5, siniestro: .5, hada: .5 },
+  acero:     { hielo: 2, roca: 2, hada: 2, fuego: .5, agua: .5, electrico: .5, acero: .5 },
+  hada:      { lucha: 2, dragon: 2, siniestro: 2, fuego: .5, veneno: .5, acero: .5 }
+};
+
+const eficacia = (atacante, defensores) =>
+  defensores.reduce((m, d) => m * (TABLA[atacante][d] ?? 1), 1);
+
+// Defensores: 18 simples y 153 combinaciones dobles
+const SIMPLES = TIPOS.map(t => [t.id]);
+const DOBLES = [];
+for (let i = 0; i < TIPOS.length; i++)
+  for (let j = i + 1; j < TIPOS.length; j++) DOBLES.push([TIPOS[i].id, TIPOS[j].id]);
+
+// Mejor multiplicador de los ataques contra un defensor y qué ataques lo consiguen
+function mejorGolpe(ataques, defensor) {
+  let mejor = -1, quienes = [];
+  for (const a of ataques) {
+    const m = eficacia(a, defensor);
+    if (m > mejor) { mejor = m; quienes = [a]; }
+    else if (m === mejor) quienes.push(a);
+  }
+  return { mult: mejor, quienes };
+}
+
+function analizar(ataques, defensores) {
+  return defensores.map(d => ({ defensor: d, ...mejorGolpe(ataques, d) }));
+}
+
+/* ---------- Estado ---------- */
+let seleccion = [];
+let pestana = 'simples';
+const expandidos = new Set();
+
+/* ---------- Utilidades de pintado ---------- */
+const $ = id => document.getElementById(id);
+function colorTexto(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1c2128' : '#ffffff';
+}
+function chip(id, peque = false, etiqueta = 'span') {
+  const t = POR_ID[id];
+  const el = document.createElement(etiqueta);
+  el.className = 'tipo' + (peque ? ' peque' : '');
+  el.style.setProperty('--c', t.color);
+  el.style.setProperty('--t', colorTexto(t.color));
+  el.textContent = t.nombre;
+  return el;
+}
+const ETIQUETA_MULT = { 4: '×4', 2: '×2', 1: '×1', 0.5: '×½', 0.25: '×¼', 0: '×0' };
+const CLASE_MULT = { 4: 'm4', 2: 'm2', 1: 'm1', 0.5: 'm05', 0.25: 'm025', 0: 'm0' };
+const NOMBRE_MULT = { 4: 'Muy eficaz', 2: 'Súper eficaz', 1: 'Neutral', 0.5: 'Poco eficaz', 0.25: 'Muy poco eficaz', 0: 'Sin efecto' };
+const COLOR_MULT = { 4: 'var(--x4)', 2: 'var(--x2)', 1: 'var(--x1)', 0.5: 'var(--xmedio)', 0.25: 'var(--xcuarto)', 0: 'var(--x0)' };
+function insignia(m) {
+  const s = document.createElement('span');
+  s.className = 'mult ' + CLASE_MULT[m];
+  s.textContent = ETIQUETA_MULT[m];
+  return s;
+}
+
+/* ---------- Selección ---------- */
+function alternar(id) {
+  if (seleccion.includes(id)) seleccion = seleccion.filter(x => x !== id);
+  else if (seleccion.length < 4) seleccion.push(id);
+  actualizar();
+}
+
+function pintarSelector() {
+  const ranuras = $('ranuras');
+  ranuras.replaceChildren();
+  for (let i = 0; i < 4; i++) {
+    const r = document.createElement('div');
+    r.className = 'ranura';
+    const id = seleccion[i];
+    if (id) {
+      r.classList.add('llena');
+      const b = chip(id, false, 'button');
+      b.title = 'Quitar';
+      b.setAttribute('aria-label', `Quitar ataque de tipo ${POR_ID[id].nombre}`);
+      const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕';
+      b.append(x);
+      b.addEventListener('click', () => alternar(id));
+      r.append(b);
+    } else {
+      r.textContent = `Ataque ${i + 1}`;
+    }
+    ranuras.append(r);
+  }
+  $('cuantos').textContent = `(${seleccion.length}/4)`;
+
+  const sel = $('selector');
+  sel.replaceChildren();
+  for (const t of TIPOS) {
+    const b = chip(t.id, false, 'button');
+    const activo = seleccion.includes(t.id);
+    b.setAttribute('aria-pressed', activo);
+    b.disabled = !activo && seleccion.length >= 4;
+    b.addEventListener('click', () => alternar(t.id));
+    sel.append(b);
+  }
+}
+
+/* ---------- Resultados ---------- */
+function contar(resultados) {
+  const c = { 4: 0, 2: 0, 1: 0, 0.5: 0, 0.25: 0, 0: 0 };
+  for (const r of resultados) c[r.mult]++;
+  return c;
+}
+
+function tarjetaCifra(titulo, resultados) {
+  const c = contar(resultados);
+  const total = resultados.length;
+  const buenos = c[4] + c[2];
+  const div = document.createElement('div');
+  div.className = 'cifra';
+  div.innerHTML = `<div class="etq"></div><div class="grande">${buenos} <span>/ ${total} súper eficaz</span></div>
+    <div class="barra-reparto"></div><div class="leyenda"></div>`;
+  div.querySelector('.etq').textContent = titulo;
+  const barra = div.querySelector('.barra-reparto');
+  const leyenda = div.querySelector('.leyenda');
+  for (const m of [4, 2, 1, 0.5, 0.25, 0]) {
+    if (!c[m]) continue;
+    const seg = document.createElement('div');
+    seg.style.width = `${(c[m] / total) * 100}%`;
+    seg.style.background = COLOR_MULT[m];
+    seg.title = `${ETIQUETA_MULT[m]}: ${c[m]}`;
+    barra.append(seg);
+    const l = document.createElement('span');
+    l.innerHTML = `<i style="background:${COLOR_MULT[m]}"></i>${ETIQUETA_MULT[m]} ${c[m]}`;
+    leyenda.append(l);
+  }
+  return div;
+}
+
+function filaResultado(r) {
+  const f = document.createElement('div');
+  f.className = 'fila';
+  const d = document.createElement('div');
+  d.className = 'defensor';
+  r.defensor.forEach(id => d.append(chip(id, true)));
+  f.append(d);
+  if (r.mult > 0) {
+    const g = document.createElement('div');
+    g.className = 'gracias';
+    g.append(document.createTextNode(r.mult >= 2 ? 'gracias a' : 'mejor:'));
+    r.quienes.forEach(id => g.append(chip(id, true)));
+    f.append(g);
+  }
+  return f;
+}
+
+function pintarGrupos(resultados, clave) {
+  const cont = document.createDocumentFragment();
+  const LIMITE = 12;
+  for (const m of [4, 2, 1, 0.5, 0.25, 0]) {
+    const items = resultados.filter(r => r.mult === m);
+    if (!items.length) continue;
+    const g = document.createElement('div');
+    g.className = 'grupo';
+    const h = document.createElement('h3');
+    h.append(insignia(m), document.createTextNode(`${NOMBRE_MULT[m]} · ${items.length}`));
+    g.append(h);
+    const filas = document.createElement('div');
+    filas.className = 'filas';
+    const idGrupo = `${clave}-${m}`;
+    const mostrar = expandidos.has(idGrupo) ? items : items.slice(0, LIMITE);
+    mostrar.forEach(r => filas.append(filaResultado(r)));
+    g.append(filas);
+    if (items.length > LIMITE) {
+      const b = document.createElement('button');
+      b.className = 'boton ver-mas';
+      b.textContent = expandidos.has(idGrupo) ? 'Ver menos' : `Ver los ${items.length}`;
+      b.addEventListener('click', () => {
+        expandidos.has(idGrupo) ? expandidos.delete(idGrupo) : expandidos.add(idGrupo);
+        pintarDetalle();
+      });
+      g.append(b);
+    }
+    cont.append(g);
+  }
+  return cont;
+}
+
+// palabras: { ninguno: 'Ningún tipo', uno: 'tipo', varios: 'tipos' }
+function avisoFrenan(resultados, palabras) {
+  const malos = resultados.filter(r => r.mult < 1);
+  const caja = document.createElement('div');
+  caja.className = 'aviso-frenan' + (malos.length ? '' : ' ok');
+  const h = document.createElement('h3');
+  if (!malos.length) {
+    h.textContent = `${palabras.ninguno} resiste todos tus ataques.`;
+    caja.append(h);
+    return caja;
+  }
+  h.textContent = malos.length === 1
+    ? `1 ${palabras.uno} resiste todos tus ataques`
+    : `${malos.length} ${palabras.varios} resisten todos tus ataques`;
+  caja.append(h);
+  const filas = document.createElement('div');
+  filas.className = 'filas';
+  malos.sort((a, b) => a.mult - b.mult).forEach(r => {
+    const f = filaResultado(r);
+    f.prepend(insignia(r.mult));
+    f.style.justifyContent = 'flex-start';
+    filas.append(f);
+  });
+  caja.append(filas);
+  return caja;
+}
+
+function pintarDetalle() {
+  const det = $('detalle');
+  det.replaceChildren();
+  if (pestana === 'simples') {
+    const res = analizar(seleccion, SIMPLES);
+    det.append(avisoFrenan(res, { ninguno: 'Ningún tipo', uno: 'tipo', varios: 'tipos' }), pintarGrupos(res, 'simples'));
+  } else {
+    const res = analizar(seleccion, DOBLES);
+    const nota = document.createElement('p');
+    nota.className = 'ayuda';
+    nota.style.marginTop = '0';
+    nota.textContent = 'Todas las combinaciones posibles de dos tipos, aunque algunas no existan en ningún Pokémon.';
+    det.append(nota, avisoFrenan(res, { ninguno: 'Ninguna combinación', uno: 'combinación', varios: 'combinaciones' }), pintarGrupos(res, 'dobles'));
+  }
+  $('tab-simples').setAttribute('aria-selected', pestana === 'simples');
+  $('tab-dobles').setAttribute('aria-selected', pestana === 'dobles');
+}
+
+function pintarSugerencias() {
+  const tarjeta = $('tarjeta-sugerencias');
+  if (seleccion.length === 0 || seleccion.length >= 4) { tarjeta.hidden = true; return; }
+  tarjeta.hidden = false;
+  const base = analizar(seleccion, DOBLES).filter(r => r.mult >= 2).length;
+  const candidatos = TIPOS.filter(t => !seleccion.includes(t.id)).map(t => {
+    const res = analizar([...seleccion, t.id], DOBLES);
+    return {
+      id: t.id,
+      buenos: res.filter(r => r.mult >= 2).length,
+      malos: res.filter(r => r.mult < 1).length
+    };
+  }).sort((a, b) => b.buenos - a.buenos || a.malos - b.malos).slice(0, 3);
+
+  const cont = $('sugerencias');
+  cont.replaceChildren();
+  for (const c of candidatos) {
+    const b = document.createElement('button');
+    b.className = 'sugerencia';
+    b.append(chip(c.id, true));
+    const t = document.createElement('span');
+    t.innerHTML = `<b>+${c.buenos - base}</b> súper eficaces (${c.buenos}/153) · resisten: ${c.malos}`;
+    b.append(t);
+    b.addEventListener('click', () => alternar(c.id));
+    cont.append(b);
+  }
+}
+
+function actualizar() {
+  pintarSelector();
+  const hay = seleccion.length > 0;
+  $('tarjeta-resultados').hidden = !hay;
+  $('tarjeta-detalle').hidden = !hay;
+  pintarSugerencias();
+  if (hay) {
+    $('resumen').replaceChildren(
+      tarjetaCifra('Contra tipos simples', analizar(seleccion, SIMPLES)),
+      tarjetaCifra('Contra combinaciones de dos tipos', analizar(seleccion, DOBLES))
+    );
+    pintarDetalle();
+  }
+  const hash = seleccion.join(',');
+  history.replaceState(null, '', hash ? `#${hash}` : location.pathname + location.search);
+}
+
+/* ---------- Arranque ---------- */
+function leerEnlace() {
+  const ids = decodeURIComponent(location.hash.slice(1)).split(',').filter(id => POR_ID[id]);
+  seleccion = [...new Set(ids)].slice(0, 4);
+}
+
+$('tab-simples').addEventListener('click', () => { pestana = 'simples'; pintarDetalle(); });
+$('tab-dobles').addEventListener('click', () => { pestana = 'dobles'; pintarDetalle(); });
+$('btn-limpiar').addEventListener('click', () => { seleccion = []; expandidos.clear(); actualizar(); });
+$('btn-copiar').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('btn-copiar').textContent = 'Enlace copiado ✓';
+  } catch {
+    $('btn-copiar').textContent = 'No se pudo copiar';
+  }
+  setTimeout(() => { $('btn-copiar').textContent = 'Copiar enlace'; }, 2000);
+});
+window.addEventListener('hashchange', () => { leerEnlace(); actualizar(); });
+
+leerEnlace();
+actualizar();
+</script>
+</body>
+</html>
