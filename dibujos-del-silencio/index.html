@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fondo para proyectar en clase: en silencio se dibuja un animal; con ruido, el dibujo se para.">
+<title>Dibujos del silencio</title>
+<style>
+  :root {
+    --pizarra: #17262a;
+    --pizarra-2: #0e181b;
+    --tiza: #f3efe4;
+    --tiza-suave: rgba(243, 239, 228, 0.55);
+    --silencio: #5fc4a8;
+    --murmullo: #f1b94a;
+    --ruido: #ef6a5b;
+    --tinte: var(--silencio);
+    --radio: 14px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--pizarra-2);
+    color: var(--tiza);
+    -webkit-font-smoothing: antialiased;
+  }
+  body[data-estado="murmullo"] { --tinte: var(--murmullo); }
+  body[data-estado="ruido"] { --tinte: var(--ruido); }
+  body[data-estado="pausa"] { --tinte: #8aa0a6; }
+
+  /* Fondo de pizarra con un halo del color del estado */
+  .fondo {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--tinte) 22%, transparent) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 50%, var(--pizarra) 0%, var(--pizarra-2) 100%);
+    transition: background 1.2s ease;
+  }
+  .fondo::after { /* grano de pizarra */
+    content: ""; position: absolute; inset: 0; opacity: .07; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Escenario */
+  .escenario {
+    position: fixed; inset: 0;
+    display: grid; place-items: center;
+    grid-template-rows: 1fr auto;
+    padding: 72px 24px 72px;
+  }
+  #lienzo {
+    width: min(74vh, 88vw); height: min(74vh, 88vw);
+    overflow: visible;
+    filter: drop-shadow(0 0 6px rgba(243, 239, 228, .25));
+    transition: transform .3s ease, opacity .6s ease;
+  }
+  #lienzo path {
+    fill: transparent;
+    stroke: var(--tiza);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: fill 1.6s ease;
+  }
+  body.completo #lienzo path.relleno { fill: color-mix(in srgb, var(--color-animal) 55%, transparent); }
+  body.completo #lienzo path.relleno-oscuro { fill: var(--tiza); }
+  #punta {
+    fill: #ffe28a;
+    filter: drop-shadow(0 0 8px #ffd34d);
+    transition: opacity .3s;
+  }
+  body[data-estado="ruido"] #lienzo { animation: temblor .35s linear infinite; }
+  @keyframes temblor {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    25% { transform: translate(-3px, 1px) rotate(-.6deg); }
+    75% { transform: translate(3px, -1px) rotate(.6deg); }
+  }
+  #lienzo.saliendo { opacity: 0; }
+
+  .rotulo {
+    margin: 8px 0 0; min-height: 1.3em;
+    font-size: clamp(22px, 4.2vh, 44px); font-weight: 600; letter-spacing: .01em;
+    color: var(--tiza-suave); text-align: center;
+    transition: color .6s, transform .6s;
+  }
+  body.completo .rotulo { color: var(--tiza); transform: scale(1.08); }
+
+  /* Aviso grande de ruido */
+  .aviso {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9);
+    font-size: clamp(64px, 18vh, 200px); font-weight: 800; letter-spacing: .04em;
+    color: var(--ruido); opacity: 0; pointer-events: none;
+    text-shadow: 0 0 40px rgba(239, 106, 91, .5);
+    transition: opacity .4s, transform .4s;
+  }
+  body[data-estado="ruido"] .aviso { opacity: .85; transform: translate(-50%, -50%) scale(1); }
+
+  /* Barra superior */
+  .barra {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 20px;
+  }
+  .estado {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08);
+    font-size: clamp(14px, 2.2vh, 20px);
+  }
+  .estado .punto {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--tinte); box-shadow: 0 0 10px var(--tinte);
+    transition: background .6s, box-shadow .6s;
+  }
+  .derecha { display: flex; align-items: center; gap: 10px; }
+  .contador {
+    padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, .28);
+    font-size: clamp(14px, 2.2vh, 20px); white-space: nowrap;
+  }
+  .contador b { color: #ffe28a; }
+  .boton-icono {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .1);
+    color: var(--tiza); cursor: pointer;
+    transition: opacity .5s, background .2s;
+  }
+  .boton-icono:hover { background: rgba(255, 255, 255, .12); }
+  .boton-icono svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body.inactivo { cursor: none; }
+  body.inactivo .ocultable { opacity: 0; pointer-events: none; }
+
+  /* Medidor de ruido */
+  .medidor {
+    position: fixed; left: 20px; right: 20px; bottom: 20px;
+    transition: opacity .4s;
+  }
+  body.sin-medidor .medidor { opacity: 0; }
+  .pista {
+    position: relative; height: 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, .09); overflow: visible;
+  }
+  .nivel {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+    border-radius: 999px; background: var(--tinte);
+    box-shadow: 0 0 12px var(--tinte);
+    transition: background .4s, box-shadow .4s;
+  }
+  .marca {
+    position: absolute; top: -5px; bottom: -5px; width: 2px;
+    background: rgba(255, 255, 255, .5);
+  }
+  .marca span {
+    position: absolute; bottom: 20px; transform: translateX(-50%);
+    font-size: 12px; color: var(--tiza-suave); white-space: nowrap;
+  }
+
+  /* Pantallas superpuestas */
+  .capa {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 20px;
+    background: rgba(8, 14, 16, .78); backdrop-filter: blur(4px);
+    z-index: 10;
+  }
+  .capa[hidden], .panel[hidden] { display: none; }
+  .tarjeta {
+    max-width: 560px; width: 100%;
+    background: #1f3136; border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 20px; padding: 32px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+  }
+  .tarjeta h1 { margin: 0 0 8px; font-size: 32px; }
+  .tarjeta p { line-height: 1.5; color: rgba(243, 239, 228, .82); }
+  .tarjeta ul { padding-left: 20px; line-height: 1.6; color: rgba(243, 239, 228, .82); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+  .boton {
+    padding: 12px 20px; border-radius: 12px; border: 0;
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--silencio); color: #0d2420;
+  }
+  .boton.secundario { background: rgba(255, 255, 255, .1); color: var(--tiza); }
+  .boton:disabled { opacity: .6; cursor: default; }
+  .error { color: #ffb4a8; min-height: 1.2em; }
+  .nota { font-size: 13px; color: rgba(243, 239, 228, .6) !important; }
+
+  /* Panel de ajustes */
+  .panel {
+    position: fixed; top: 72px; right: 20px; z-index: 5;
+    width: min(380px, calc(100vw - 40px)); max-height: calc(100vh - 140px); overflow: auto;
+    background: rgba(24, 38, 42, .96); border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 16px; padding: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
+  }
+  .panel h2 { margin: 0 0 14px; font-size: 18px; }
+  .campo { margin-bottom: 16px; }
+  .campo label, .campo .etiqueta { display: block; font-size: 14px; margin-bottom: 6px; color: rgba(243, 239, 228, .85); }
+  .campo select, .campo input[type="range"] { width: 100%; }
+  .campo select {
+    padding: 8px 10px; border-radius: 10px; font: inherit;
+    background: #10201f; color: var(--tiza); border: 1px solid rgba(255, 255, 255, .15);
+  }
+  .campo input[type="range"] { accent-color: var(--silencio); }
+  .fila { display: flex; align-items: center; gap: 10px; }
+  .fila input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--silencio); }
+  .ayuda { font-size: 12px; color: rgba(243, 239, 228, .55); margin-top: 4px; }
+  .panel .boton { padding: 9px 14px; font-size: 14px; }
+
+  /* Estrellitas al completar */
+  .chispa {
+    position: fixed; left: 50%; top: 45%;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #ffe28a; box-shadow: 0 0 12px #ffd34d;
+    pointer-events: none; animation: chispa 1.6s ease-out forwards;
+  }
+  @keyframes chispa {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0; }
+  }
+
+  .estado { min-width: 0; white-space: nowrap; }
+  .estado > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .estado .punto { flex: none; }
+  @media (max-width: 640px) {
+    .barra { padding: 12px; }
+    .estado .detalle, .contador .texto { display: none; }
+    .derecha { gap: 6px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body[data-estado="ruido"] #lienzo { animation: none; }
+    .chispa { display: none; }
+  }
+</style>
+</head>
+<body data-estado="pausa">
+  <div class="fondo"></div>
+
+  <main class="escenario">
+    <svg id="lienzo" viewBox="0 0 400 400" role="img" aria-label="Dibujo de un animal"></svg>
+    <p class="rotulo" id="rotulo" aria-live="polite"></p>
+  </main>
+
+  <div class="aviso" aria-hidden="true">Shhh…</div>
+
+  <header class="barra">
+    <div class="estado" role="status"><span class="punto"></span><span><span id="texto-estado">En pausa</span><span class="detalle" id="detalle-estado"></span></span></div>
+    <div class="derecha">
+      <div class="contador"><span class="texto">Animales: </span><span aria-hidden="true">★ </span><b id="contador">0</b></div>
+      <button class="boton-icono ocultable" id="btn-ajustes" title="Ajustes (A)" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button class="boton-icono ocultable" id="btn-pantalla" title="Pantalla completa (F)" aria-label="Pantalla completa">
+        <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="medidor" aria-hidden="true">
+    <div class="pista">
+      <div class="nivel" id="nivel"></div>
+      <div class="marca" id="marca-silencio"><span>silencio</span></div>
+      <div class="marca" id="marca-ruido"><span>ruido</span></div>
+    </div>
+  </div>
+
+  <aside class="panel" id="panel" hidden>
+    <h2>Ajustes</h2>
+    <div class="campo">
+      <label for="aj-duracion">Silencio necesario para completar un dibujo</label>
+      <select id="aj-duracion">
+        <option value="30">30 segundos</option>
+        <option value="60">1 minuto</option>
+        <option value="120">2 minutos</option>
+        <option value="180">3 minutos</option>
+        <option value="300">5 minutos</option>
+        <option value="600">10 minutos</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="aj-ruido">Si hay mucho ruido…</label>
+      <select id="aj-ruido">
+        <option value="borrar">el dibujo se borra poco a poco</option>
+        <option value="pausar">el dibujo solo se para</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="aj-umbral">Umbral de silencio: <b id="valor-umbral"></b></label>
+      <input type="range" id="aj-umbral" min="5" max="90" step="1">
+      <div class="ayuda">Por debajo de la marca «silencio» el dibujo avanza. Súbelo si la clase está callada pero no avanza.</div>
+      <div class="acciones" style="margin-top:10px">
+        <button class="boton secundario" id="btn-calibrar">Calibrar con la clase en silencio</button>
+      </div>
+    </div>
+    <div class="campo">
+      <label for="aj-animal">Animal</label>
+      <select id="aj-animal"></select>
+    </div>
+    <div class="campo fila">
+      <input type="checkbox" id="aj-medidor"><label for="aj-medidor" style="margin:0">Mostrar el medidor de ruido</label>
+    </div>
+    <div class="campo fila">
+      <input type="checkbox" id="aj-nombre"><label for="aj-nombre" style="margin:0">Decir qué animal es al terminar</label>
+    </div>
+    <div class="campo" id="campo-demo" hidden>
+      <label for="aj-demo">Ruido simulado (modo demostración)</label>
+      <input type="range" id="aj-demo" min="0" max="100" step="1" value="10">
+    </div>
+    <div class="acciones">
+      <button class="boton secundario" id="btn-siguiente">Siguiente animal (N)</button>
+      <button class="boton secundario" id="btn-pausa">Pausar (espacio)</button>
+    </div>
+    <p class="ayuda" style="margin-top:14px">El sonido se analiza solo en este navegador: no se graba ni se envía a ningún sitio.</p>
+  </aside>
+
+  <section class="capa" id="inicio">
+    <div class="tarjeta">
+      <h1>Dibujos del silencio</h1>
+      <p>Proyecta esta página en clase. Mientras haya silencio, la tiza irá dibujando un animal. Si hay murmullo, el dibujo se para, y si hay mucho ruido, se empieza a borrar.</p>
+      <ul>
+        <li>Al terminar se descubre el animal y se suma al contador.</li>
+        <li>En <b>Ajustes</b> puedes cambiar el tiempo y calibrar el silencio de tu aula.</li>
+        <li>Atajos: <b>F</b> pantalla completa · <b>A</b> ajustes · <b>N</b> siguiente · <b>espacio</b> pausa.</li>
+      </ul>
+      <p class="error" id="error"></p>
+      <div class="acciones">
+        <button class="boton" id="btn-empezar">Empezar con el micrófono</button>
+        <button class="boton secundario" id="btn-demo">Probar sin micrófono</button>
+      </div>
+      <p class="nota">El navegador pedirá permiso para usar el micrófono. El sonido no se graba ni sale de este equipo.</p>
+    </div>
+  </section>
+
+<script>
+'use strict';
+
+/* ---------- Siluetas (viewBox 400×400). relleno: color al completar ---------- */
+const circulo = (cx, cy, r) => `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0`;
+
+const ANIMALES = [
+  {
+    id: 'gato', nombre: 'un gato', color: '#f2a65a',
+    trazos: [
+      { d: 'M 160 98 L 148 42 L 188 76 Q 200 72 212 76 L 252 42 L 240 98 C 264 122 258 164 228 180 C 270 200 292 262 286 328 Q 282 350 256 350 L 144 350 Q 118 350 114 328 C 108 262 130 200 172 180 C 142 164 136 122 160 98 Z', relleno: true },
+      { d: 'M 284 336 C 334 342 356 300 334 262 C 322 242 334 224 348 230' },
+      { d: 'M 176 128 Q 184 120 192 128' },
+      { d: 'M 208 128 Q 216 120 224 128' },
+      { d: 'M 195 146 L 205 146 L 200 152 Z' },
+      { d: 'M 178 152 L 142 146 M 178 158 L 142 164 M 222 152 L 258 146 M 222 158 L 258 164' },
+      { d: 'M 178 260 L 178 350 M 222 260 L 222 350' }
+    ]
+  },
+  {
+    id: 'buho', nombre: 'un búho', color: '#c9925a',
+    trazos: [
+      { d: 'M 90 362 L 310 362' },
+      { d: 'M 200 74 C 268 74 298 142 294 222 C 290 300 252 344 200 344 C 148 344 110 300 106 222 C 102 142 132 74 200 74 Z', relleno: true },
+      { d: 'M 142 104 L 126 56 L 172 86' },
+      { d: 'M 258 104 L 274 56 L 228 86' },
+      { d: circulo(166, 152, 30) },
+      { d: circulo(234, 152, 30) },
+      { d: circulo(170, 154, 10), rellenoOscuro: true },
+      { d: circulo(230, 154, 10), rellenoOscuro: true },
+      { d: 'M 190 178 L 200 204 L 210 178 Z' },
+      { d: 'M 122 196 C 146 236 148 286 132 316' },
+      { d: 'M 278 196 C 254 236 252 286 268 316' },
+      { d: 'M 176 240 q 12 12 24 0 q 12 12 24 0 M 164 270 q 12 12 24 0 q 12 12 24 0 q 12 12 24 0' },
+      { d: 'M 176 344 l -8 18 M 186 344 l 0 18 M 214 344 l 0 18 M 224 344 l 8 18' }
+    ]
+  },
+  {
+    id: 'ballena', nombre: 'una ballena', color: '#6aa8d8',
+    trazos: [
+      { d: 'M 60 244 C 54 178 130 152 210 160 C 270 166 306 202 330 206 C 334 172 354 142 380 132 C 378 166 366 196 346 216 C 366 226 380 246 386 272 C 360 260 340 242 326 228 C 300 272 240 302 170 300 C 100 298 62 284 60 244 Z', relleno: true },
+      { d: circulo(112, 216, 6), rellenoOscuro: true },
+      { d: 'M 64 254 Q 112 268 162 256' },
+      { d: 'M 96 280 Q 150 294 208 282' },
+      { d: 'M 150 152 L 150 108 M 150 152 C 144 122 130 108 114 104 M 150 152 C 156 122 170 108 186 104' },
+      { d: 'M 30 340 q 25 -16 50 0 t 50 0 t 50 0 t 50 0 t 50 0 t 50 0 t 50 0' }
+    ]
+  },
+  {
+    id: 'conejo', nombre: 'un conejo', color: '#d9c8b4',
+    trazos: [
+      { d: 'M 176 128 C 160 82 162 34 182 26 C 200 22 206 70 202 124', relleno: true },
+      { d: 'M 204 128 C 214 84 236 50 254 52 C 270 56 252 104 222 136', relleno: true },
+      { d: 'M 222 136 C 246 150 250 176 236 196 C 292 192 334 238 330 292 C 328 334 300 352 252 352 L 156 352 C 136 352 132 334 150 326 L 168 318 C 150 296 150 258 166 232 C 132 226 114 202 118 176 C 122 140 156 120 190 122 C 202 124 212 128 222 136 Z', relleno: true },
+      { d: circulo(162, 168, 5), rellenoOscuro: true },
+      { d: 'M 120 182 q 6 4 12 0' },
+      { d: 'M 316 292 c 22 -12 40 8 32 26 c -6 16 -26 16 -36 6' },
+      { d: 'M 224 352 C 236 320 266 300 290 312' }
+    ]
+  },
+  {
+    id: 'tortuga', nombre: 'una tortuga', color: '#7bbf6a',
+    trazos: [
+      { d: 'M 80 300 L 360 300' },
+      { d: 'M 92 264 C 100 150 300 150 308 264 Z', relleno: true },
+      { d: 'M 172 200 L 228 200 L 250 232 L 228 262 L 172 262 L 150 232 Z' },
+      { d: 'M 172 200 L 155 186 M 228 200 L 245 186 M 150 232 L 104 232 M 250 232 L 296 232 M 172 262 L 164 264 M 228 262 L 236 264' },
+      { d: 'M 306 250 C 324 224 368 222 374 246 C 378 268 338 274 308 264', relleno: true },
+      { d: circulo(354, 244, 4), rellenoOscuro: true },
+      { d: 'M 124 264 L 118 296 L 152 296 L 152 264', relleno: true },
+      { d: 'M 248 264 L 248 296 L 282 296 L 278 264', relleno: true },
+      { d: 'M 94 256 L 70 266 L 94 264' }
+    ]
+  },
+  {
+    id: 'caracol', nombre: 'un caracol', color: '#e3a6c4',
+    trazos: [
+      { d: 'M 60 300 L 360 300' },
+      { d: 'M 92 296 C 120 282 140 286 150 288 L 272 288 C 286 288 292 268 302 252 C 312 234 342 230 352 252 C 360 270 354 296 330 296 Z', relleno: true },
+      { d: 'M 210 226 a 10 10 0 0 1 20 0 a 20 20 0 0 1 -40 0 a 30 30 0 0 1 60 0 a 40 40 0 0 1 -80 0 a 50 50 0 0 1 100 0 a 60 60 0 0 1 -120 0', relleno: true },
+      { d: 'M 322 238 L 312 192 M 338 240 L 348 196' },
+      { d: circulo(312, 186, 6), rellenoOscuro: true },
+      { d: circulo(348, 190, 6), rellenoOscuro: true },
+      { d: 'M 334 270 q 6 5 12 0' }
+    ]
+  },
+  {
+    id: 'pez', nombre: 'un pez', color: '#f28a5a',
+    trazos: [
+      { d: 'M 84 206 C 130 136 240 134 290 206 C 240 276 130 276 84 206 Z', relleno: true },
+      { d: 'M 290 206 L 350 152 L 336 206 L 350 260 Z', relleno: true },
+      { d: 'M 178 150 Q 210 100 244 160', relleno: true },
+      { d: circulo(124, 196, 7), rellenoOscuro: true },
+      { d: 'M 154 162 Q 170 206 154 250' },
+      { d: 'M 196 190 q 12 12 0 24 M 222 182 q 12 12 0 24 M 222 214 q 12 12 0 24 M 248 196 q 10 10 0 20' },
+      { d: circulo(64, 170, 6) + ' ' + circulo(52, 138, 9) + ' ' + circulo(68, 106, 5) }
+    ]
+  },
+  {
+    id: 'mariposa', nombre: 'una mariposa', color: '#b58ae6',
+    trazos: [
+      { d: 'M 200 134 C 208 164 208 272 200 302 C 192 272 192 164 200 134 Z', relleno: true },
+      { d: circulo(200, 122, 12), relleno: true },
+      { d: 'M 196 112 C 186 82 170 70 158 72 M 204 112 C 214 82 230 70 242 72' },
+      { d: 'M 196 172 C 160 92 72 80 60 132 C 50 182 122 212 196 202', relleno: true },
+      { d: 'M 204 172 C 240 92 328 80 340 132 C 350 182 278 212 204 202', relleno: true },
+      { d: 'M 196 208 C 140 212 100 252 118 290 C 138 322 184 292 196 238', relleno: true },
+      { d: 'M 204 208 C 260 212 300 252 282 290 C 262 322 216 292 204 238', relleno: true },
+      { d: circulo(122, 140, 16) },
+      { d: circulo(278, 140, 16) }
+    ]
+  }
+];
+
+/* ---------- Ajustes ---------- */
+const CLAVE = 'dibujos-del-silencio.ajustes';
+const AJUSTES_BASE = { duracion: 60, ruido: 'borrar', umbral: 40, animal: 'aleatorio', medidor: true, nombre: true };
+const MARGEN_RUIDO = 18; // puntos por encima del umbral a partir de los cuales es "ruido"
+
+function cargarAjustes() {
+  try { return { ...AJUSTES_BASE, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; }
+  catch { return { ...AJUSTES_BASE }; }
+}
+function guardarAjustes() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(ajustes)); } catch { /* sin almacenamiento */ }
+}
+const ajustes = cargarAjustes();
+
+/* ---------- Referencias DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const lienzo = $('lienzo');
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------- Estado ---------- */
+let animalActual = null;
+let segmentos = [];      // { el, len, inicio }
+let longitudTotal = 0;
+let punta = null;
+let progreso = 0;        // 0..1
+let estado = 'pausa';    // silencio | murmullo | ruido | pausa
+let candidato = 'silencio';
+let candidatoDesde = 0;
+let pausado = true;
+let completando = false;
+let completados = 0;
+
+let analizador = null, muestras = null, contextoAudio = null;
+let modoDemo = false;
+let nivelSuave = 0;
+let calibrando = null;   // { hasta, suma, n }
+let ultimo = performance.now();
+
+/* ---------- Dibujo ---------- */
+function elegirAnimal() {
+  if (ajustes.animal !== 'aleatorio') return ANIMALES.find(a => a.id === ajustes.animal) || ANIMALES[0];
+  const opciones = ANIMALES.filter(a => a !== animalActual);
+  return opciones[Math.floor(Math.random() * opciones.length)];
+}
+
+function montarAnimal(animal) {
+  animalActual = animal;
+  progreso = 0;
+  completando = false;
+  document.body.classList.remove('completo');
+  document.body.style.setProperty('--color-animal', animal.color);
+  lienzo.replaceChildren();
+  lienzo.setAttribute('aria-label', 'Dibujo de un animal misterioso');
+  segmentos = [];
+  longitudTotal = 0;
+  for (const t of animal.trazos) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', t.d);
+    if (t.relleno) p.classList.add('relleno');
+    if (t.rellenoOscuro) p.classList.add('relleno-oscuro');
+    lienzo.appendChild(p);
+    const len = p.getTotalLength();
+    p.style.strokeDasharray = `${len} ${len + 10}`;
+    segmentos.push({ el: p, len, inicio: longitudTotal });
+    longitudTotal += len;
+  }
+  punta = document.createElementNS(NS, 'circle');
+  punta.setAttribute('id', 'punta');
+  punta.setAttribute('r', '7');
+  lienzo.appendChild(punta);
+  $('rotulo').textContent = '¿Qué animal será?';
+  pintar();
+}
+
+function pintar() {
+  const objetivo = progreso * longitudTotal;
+  let actual = null;
+  for (const s of segmentos) {
+    const hecho = Math.min(Math.max(objetivo - s.inicio, 0), s.len);
+    s.el.style.strokeDashoffset = s.len - hecho;
+    s.el.style.visibility = hecho > 0 ? 'visible' : 'hidden';
+    if (hecho > 0 && hecho < s.len) actual = { s, hecho };
+  }
+  if (actual && !completando) {
+    const pt = actual.s.el.getPointAtLength(actual.hecho);
+    punta.setAttribute('cx', pt.x);
+    punta.setAttribute('cy', pt.y);
+    punta.style.opacity = 1;
+  } else {
+    punta.style.opacity = 0;
+  }
+}
+
+function completar() {
+  completando = true;
+  progreso = 1;
+  pintar();
+  completados += 1;
+  $('contador').textContent = completados;
+  document.body.classList.add('completo');
+  const nombre = animalActual.nombre;
+  $('rotulo').textContent = ajustes.nombre ? `¡Es ${nombre}!` : '¡Dibujo terminado!';
+  lienzo.setAttribute('aria-label', `Dibujo de ${nombre}`);
+  lanzarChispas();
+  setTimeout(() => {
+    lienzo.classList.add('saliendo');
+    setTimeout(() => {
+      montarAnimal(elegirAnimal());
+      lienzo.classList.remove('saliendo');
+    }, 700);
+  }, 7000);
+}
+
+function lanzarChispas() {
+  for (let i = 0; i < 24; i++) {
+    const c = document.createElement('div');
+    c.className = 'chispa';
+    const ang = (Math.PI * 2 * i) / 24;
+    const dist = 180 + Math.random() * 160;
+    c.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    c.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
+    c.style.animationDelay = `${Math.random() * 0.2}s`;
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 2000);
+  }
+}
+
+/* ---------- Sonido ---------- */
+async function iniciarMicrofono() {
+  if (!window.isSecureContext) throw new Error('Esta página necesita abrirse por https para usar el micrófono.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este navegador no permite usar el micrófono.');
+  const flujo = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  });
+  contextoAudio = new (window.AudioContext || window.webkitAudioContext)();
+  const fuente = contextoAudio.createMediaStreamSource(flujo);
+  analizador = contextoAudio.createAnalyser();
+  analizador.fftSize = 2048;
+  muestras = new Float32Array(analizador.fftSize);
+  fuente.connect(analizador);
+}
+
+// Nivel de 0 a 100 (≈ -85 dBFS → 0, -20 dBFS → 100)
+function leerNivel() {
+  if (modoDemo) return Number($('aj-demo').value);
+  if (!analizador) return 0;
+  analizador.getFloatTimeDomainData(muestras);
+  let suma = 0;
+  for (let i = 0; i < muestras.length; i++) suma += muestras[i] * muestras[i];
+  const rms = Math.sqrt(suma / muestras.length);
+  const db = 20 * Math.log10(rms + 1e-9);
+  return Math.min(100, Math.max(0, ((db + 85) / 65) * 100));
+}
+
+function clasificar(nivel) {
+  if (nivel < ajustes.umbral) return 'silencio';
+  if (nivel < ajustes.umbral + MARGEN_RUIDO) return 'murmullo';
+  return 'ruido';
+}
+
+const TEXTOS = {
+  silencio: ['Silencio', ': la tiza está dibujando…'],
+  murmullo: ['Murmullo', ': el dibujo se ha parado'],
+  ruido: ['¡Demasiado ruido!', ''],
+  pausa: ['En pausa', '']
+};
+
+function ponerEstado(nuevo) {
+  if (nuevo === estado) return;
+  estado = nuevo;
+  document.body.dataset.estado = nuevo;
+  let [corto, detalle] = TEXTOS[nuevo];
+  if (nuevo === 'ruido') detalle = ajustes.ruido === 'borrar' ? ' El dibujo se borra' : ' El dibujo se ha parado';
+  $('texto-estado').textContent = corto;
+  $('detalle-estado').textContent = detalle;
+}
+
+/* ---------- Bucle principal ---------- */
+function bucle(ahora) {
+  const dt = Math.min((ahora - ultimo) / 1000, 0.1);
+  ultimo = ahora;
+
+  const nivel = leerNivel();
+  // Sube rápido y baja despacio: un golpe se nota, pero se recupera con calma
+  const k = nivel > nivelSuave ? 0.35 : 0.06;
+  nivelSuave += (nivel - nivelSuave) * k;
+  $('nivel').style.width = `${nivelSuave}%`;
+
+  if (calibrando) {
+    calibrando.suma += nivel; calibrando.n += 1;
+    const faltan = Math.ceil((calibrando.hasta - ahora) / 1000);
+    $('btn-calibrar').textContent = `Escuchando… ${Math.max(faltan, 0)}`;
+    if (ahora >= calibrando.hasta) terminarCalibrado();
+  }
+
+  if (pausado) {
+    ponerEstado('pausa');
+  } else if (!completando) {
+    // Histéresis: el estado solo cambia si se mantiene un momento
+    const c = clasificar(nivelSuave);
+    if (c !== candidato) { candidato = c; candidatoDesde = ahora; }
+    const espera = c === 'ruido' ? 250 : 600;
+    if (ahora - candidatoDesde >= espera) ponerEstado(c);
+
+    if (estado === 'silencio') {
+      progreso += dt / ajustes.duracion;
+    } else if (estado === 'ruido' && ajustes.ruido === 'borrar') {
+      progreso -= dt / (ajustes.duracion * 0.3);
+    }
+    progreso = Math.min(Math.max(progreso, 0), 1);
+    pintar();
+    if (progreso >= 1) completar();
+  } else {
+    ponerEstado('silencio');
+  }
+  requestAnimationFrame(bucle);
+}
+
+/* ---------- Calibración ---------- */
+function calibrar() {
+  if (calibrando) return;
+  calibrando = { hasta: performance.now() + 5000, suma: 0, n: 0 };
+  $('btn-calibrar').disabled = true;
+}
+function terminarCalibrado() {
+  const media = calibrando.n ? calibrando.suma / calibrando.n : ajustes.umbral;
+  calibrando = null;
+  ajustes.umbral = Math.round(Math.min(90, Math.max(5, media + 10)));
+  guardarAjustes();
+  aplicarAjustes();
+  $('btn-calibrar').disabled = false;
+  $('btn-calibrar').textContent = 'Calibrado ✓ (repetir)';
+}
+
+/* ---------- Interfaz ---------- */
+function aplicarAjustes() {
+  $('aj-duracion').value = String(ajustes.duracion);
+  $('aj-ruido').value = ajustes.ruido;
+  $('aj-umbral').value = ajustes.umbral;
+  $('valor-umbral').textContent = ajustes.umbral;
+  $('aj-animal').value = ajustes.animal;
+  $('aj-medidor').checked = ajustes.medidor;
+  $('aj-nombre').checked = ajustes.nombre;
+  document.body.classList.toggle('sin-medidor', !ajustes.medidor);
+  $('marca-silencio').style.left = `${ajustes.umbral}%`;
+  $('marca-ruido').style.left = `${Math.min(100, ajustes.umbral + MARGEN_RUIDO)}%`;
+}
+
+function prepararInterfaz() {
+  const sel = $('aj-animal');
+  sel.add(new Option('Aleatorio', 'aleatorio'));
+  for (const a of ANIMALES) sel.add(new Option(a.nombre.replace(/^una? /, ''), a.id));
+  aplicarAjustes();
+
+  $('aj-duracion').addEventListener('change', e => { ajustes.duracion = Number(e.target.value); guardarAjustes(); });
+  $('aj-ruido').addEventListener('change', e => { ajustes.ruido = e.target.value; guardarAjustes(); estado = ''; });
+  $('aj-umbral').addEventListener('input', e => { ajustes.umbral = Number(e.target.value); guardarAjustes(); aplicarAjustes(); });
+  $('aj-animal').addEventListener('change', e => { ajustes.animal = e.target.value; guardarAjustes(); montarAnimal(elegirAnimal()); });
+  $('aj-medidor').addEventListener('change', e => { ajustes.medidor = e.target.checked; guardarAjustes(); aplicarAjustes(); });
+  $('aj-nombre').addEventListener('change', e => { ajustes.nombre = e.target.checked; guardarAjustes(); });
+  $('btn-calibrar').addEventListener('click', calibrar);
+  $('btn-siguiente').addEventListener('click', () => montarAnimal(elegirAnimal()));
+  $('btn-pausa').addEventListener('click', alternarPausa);
+  $('btn-ajustes').addEventListener('click', alternarPanel);
+  $('btn-pantalla').addEventListener('click', pantallaCompleta);
+  $('btn-empezar').addEventListener('click', empezar);
+  $('btn-demo').addEventListener('click', empezarDemo);
+
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select')) return;
+    if (!$('inicio').hidden) return;
+    const t = e.key.toLowerCase();
+    if (t === 'f') pantallaCompleta();
+    else if (t === 'a') alternarPanel();
+    else if (t === 'n') montarAnimal(elegirAnimal());
+    else if (e.code === 'Space') { e.preventDefault(); alternarPausa(); }
+  });
+
+  // Ocultar botones y cursor tras unos segundos sin mover el ratón
+  let temporizador;
+  const despertar = () => {
+    document.body.classList.remove('inactivo');
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => {
+      if ($('panel').hidden) document.body.classList.add('inactivo');
+    }, 4000);
+  };
+  ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, despertar, { passive: true }));
+  despertar();
+}
+
+function alternarPanel() { $('panel').hidden = !$('panel').hidden; }
+function alternarPausa() {
+  pausado = !pausado;
+  $('btn-pausa').textContent = pausado ? 'Reanudar (espacio)' : 'Pausar (espacio)';
+  if (!pausado) { estado = ''; candidato = 'silencio'; candidatoDesde = performance.now(); }
+}
+function pantallaCompleta() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+// Evitar que la pantalla o el proyector se apaguen
+let bloqueo = null;
+async function mantenerPantalla() {
+  try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { /* no soportado */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !pausado) mantenerPantalla();
+});
+
+function arrancar() {
+  $('inicio').hidden = true;
+  pausado = false;
+  estado = '';
+  candidatoDesde = performance.now();
+  mantenerPantalla();
+}
+
+async function empezar() {
+  $('error').textContent = '';
+  $('btn-empezar').disabled = true;
+  try {
+    await iniciarMicrofono();
+    arrancar();
+  } catch (err) {
+    const msg = err?.name === 'NotAllowedError'
+      ? 'No se ha dado permiso al micrófono. Actívalo en el candado de la barra de direcciones y vuelve a intentarlo.'
+      : (err?.message || 'No se ha podido usar el micrófono.');
+    $('error').textContent = msg + ' También puedes probar sin micrófono.';
+  } finally {
+    $('btn-empezar').disabled = false;
+  }
+}
+
+function empezarDemo() {
+  modoDemo = true;
+  $('campo-demo').hidden = false;
+  $('btn-calibrar').disabled = true;
+  $('panel').hidden = false;
+  arrancar();
+}
+
+prepararInterfaz();
+montarAnimal(elegirAnimal());
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>
