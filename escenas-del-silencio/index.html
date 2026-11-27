@@ -448,18 +448,24 @@ const MODELOS = {
     ...abanico([72, -200], [56, -204, 68, -216, 88, -206, 90, -196, 66, -190], ['l', 'm', 'd', 'm', 'd']),
     OJO(76, -206, 2.4)
   ]},
-  mono: { nombre: 'un mono', tam: 1, estilo: 'salto', partes: [
-    LINEA('d', 4, [-12, -22, -26, -26, -32, -40, -28, -54, -20, -56, -18, -48], { anim: 'cola', piv: [-12, -22], amp: .15, frec: 2 }),
-    pata('d', 2, -18, 8, Math.PI),
-    P('d', [-8, -44, 0, -46, -10, -24, -16, -26], { anim: 'pata', piv: [-4, -45], fase: 0 }),
-    ...abanico([-1, -32], [-12, -48, 8, -50, 14, -30, 6, -14, -10, -14, -16, -30], ['l', 'm', 'd', 'd', 'm', 'm']),
-    P('f', [-4, -40, 6, -40, 8, -24, 0, -18, -6, -24]),
-    pata('m', -6, -18, 8, 0),
-    P('m', [6, -46, 14, -44, 22, -26, 16, -24], { anim: 'pata', piv: [10, -45], fase: Math.PI }),
-    P('m', [-18, -68, -12, -72, -8, -66, -12, -58, -18, -60]), P('f', [-15, -66, -11, -68, -10, -63, -14, -61]),
-    ...bola(4, -62, 15, ['m', 'l', 'm', 'd', 'm', 'l'], 8),
-    ...abanico([10, -60], [0, -68, 12, -70, 20, -62, 16, -52, 6, -50, 0, -56], ['f', 'fl', 'f', 'fd', 'f', 'fl']),
-    OJO(8, -63, 2.2), OJO(15, -63, 2.2)
+  // Mono colgado de una liana: el origen es la mano que agarra la liana
+  mono: { nombre: 'un mono', tam: 1, partes: [
+    P('d', [-2, -3, 4, -3, 14, 40, 7, 43]),
+    LINEA('d', 4, [-10, 70, -22, 74, -30, 66, -28, 55, -20, 55, -20, 62], { anim: 'cola', piv: [-10, 70], amp: .2, frec: 2 }),
+    P('d', [-2, 72, 6, 72, 8, 94, 0, 95], { anim: 'cola', piv: [2, 72], amp: .3, frec: 2.6, fase: 1.4 }),
+    P('fd', [0, 93, 9, 93, 10, 98, 1, 99], { anim: 'cola', piv: [2, 72], amp: .3, frec: 2.6, fase: 1.4 }),
+    ...abanico([-1, 58], [-12, 42, 10, 42, 14, 60, 8, 76, -8, 76, -14, 60], ['l', 'm', 'd', 'd', 'm', 'm']),
+    P('f', [-5, 48, 5, 48, 7, 64, 0, 72, -6, 64]),
+    P('m', [-10, 72, -2, 72, -4, 96, -12, 96], { anim: 'cola', piv: [-6, 72], amp: .3, frec: 2.6 }),
+    P('fd', [-12, 94, -3, 94, -2, 99, -11, 100], { anim: 'cola', piv: [-6, 72], amp: .3, frec: 2.6 }),
+    P('m', [-12, 44, -6, 48, -24, 62, -28, 57], { anim: 'cola', piv: [-9, 46], amp: .35, frec: 1.8, fase: .5 }),
+    P('fd', [-28, 57, -24, 62, -30, 64, -32, 59], { anim: 'cola', piv: [-9, 46], amp: .35, frec: 1.8, fase: .5 }),
+    P('m', [-20, 24, -15, 20, -12, 27, -15, 34, -20, 32]), P('f', [-18, 26, -15, 24, -14, 29, -17, 31]),
+    ...bola(-4, 29, 14, ['m', 'l', 'm', 'd', 'm', 'l'], 8),
+    ...abanico([3, 31], [-5, 25, 7, 23, 12, 30, 8, 38, -2, 39, -6, 33], ['f', 'fl', 'f', 'fd', 'f', 'fl']),
+    OJO(1, 29, 2.2), OJO(8, 29, 2.2),
+    P('n', [2, 35, 8, 34, 6, 36]),
+    ...bola(1, 0, 4.5, ['d', 'm', 'd'], 6)
   ]},
   loro: { nombre: 'un loro', tam: 1, partes: [
     P('d', [0, -6, -10, -34, 8, -28], { anim: 'ala', piv: [0, -6], fase: .5 }),
@@ -561,7 +567,7 @@ const PALETAS = {
   leon: [{ m: '#d9a441', l: '#e9bf62', d: '#b8842c', mm: '#8a4b1f', ml: '#a8602a', md: '#6e3a16', n: '#3a2a1a' }],
   elefante: [{ m: '#8f97a6', l: '#a7aebb', d: '#757d8c', e: '#9ba2b0', o: '#5f6674', t: '#f4efe1' }],
   jirafa: [{ m: '#e9b24f', l: '#f3c66e', d: '#c9933a', s: '#9a5a2a', o: '#6d4220' }],
-  mono: [{ m: '#7a4e2d', l: '#93613a', d: '#5d3a20', f: '#e3bd8f', fl: '#efcfa6', fd: '#c9a074' }],
+  mono: [{ m: '#7a4e2d', l: '#93613a', d: '#5d3a20', f: '#e3bd8f', fl: '#efcfa6', fd: '#c9a074', n: '#5d3a20' }],
   loro: [{ m: '#2fa84f', l: '#4cc56a', d: '#1f7f3a', r: '#e24a3b', rl: '#ee6a5c', rd: '#c23a2e', y: '#f2c33a', b: '#3a6fd8' }],
   gallina: [
     { m: '#f3efe6', l: '#ffffff', d: '#d6cfbf', r: '#d93a2f', y: '#f0a82a' },
@@ -780,8 +786,78 @@ const COMPORTAMIENTOS = {
       }
     },
     orden: () => 0
+  },
+  // Monos: cuelgan de las lianas y saltan de una a otra
+  liana: {
+    crear(a, esc) {
+      a.escalaRel = MODELOS.mono.tam * azar(.75, .95);
+      a.dir = Math.random() < .5 ? 1 : -1;
+      a.giro = a.dir;
+      a.x = a.dir > 0 ? -80 * a.escalaRel * base : W + 80 * a.escalaRel * base;
+      a.y = H * azar(.2, .35);
+      a.liana = -1;
+      // entra por su lado y se agarra a una de las lianas más cercanas
+      const orden = esc.lianas.map((_, i) => i);
+      if (a.dir < 0) orden.reverse();
+      const cerca = orden.slice(0, 3).sort((p, q) => ocupacionLiana(p) - ocupacionLiana(q));
+      saltar(a, cerca[0]);
+    },
+    actualizar(a, dt, susto, esc) {
+      const s = a.escalaRel * base;
+      a.dy = 0;
+      if (a.estado === 'saliendo' && !a.huyendo) {
+        a.huyendo = true;
+        a.liana = -1;
+        saltar(a, { x: a.x < W / 2 ? -140 * s : W + 140 * s, y: H * azar(.12, .3) });
+      }
+      if (a.salto) {
+        const sa = a.salto;
+        sa.u += dt / sa.dur * (susto ? 1.3 : 1);
+        const u = Math.min(sa.u, 1);
+        const fin = typeof sa.hacia === 'number' ? agarreLiana(sa.hacia) : [sa.hacia.x, sa.hacia.y];
+        const dist = Math.hypot(fin[0] - sa.desde[0], fin[1] - sa.desde[1]);
+        a.x = lerp(sa.desde[0], fin[0], u);
+        a.y = lerp(sa.desde[1], fin[1], u) - (.35 * dist + 30 * base) * 4 * u * (1 - u);
+        if (Math.abs(fin[0] - sa.desde[0]) > 2) a.dir = Math.sign(fin[0] - sa.desde[0]);
+        a.rot = a.dir * (.5 - u) * .7;
+        if (sa.u >= 1) {
+          a.salto = null;
+          if (typeof sa.hacia === 'number') {
+            a.liana = sa.hacia;
+            a.pausa = azar(2.5, 6);
+            if (a.estado === 'entrando') a.estado = 'paseando';
+          } else a.fuera = true;
+        }
+        return;
+      }
+      const L = esc.lianas[a.liana];
+      if (!L) { saltar(a, 0); return; }
+      [a.x, a.y] = agarreLiana(a.liana);
+      a.rot = -L.angulo;
+      a.pausa -= dt * (susto ? 3 : 1);
+      if (a.pausa <= 0) {
+        const vecinas = [a.liana - 1, a.liana + 1].filter(i => i >= 0 && i < esc.lianas.length);
+        vecinas.sort((p, q) => ocupacionLiana(p) - ocupacionLiana(q) || Math.random() - .5);
+        saltar(a, vecinas[0]);
+      }
+    },
+    orden: () => 4000
   }
 };
+
+function agarreLiana(i) {
+  const L = escena.lianas[i] || escena.lianas[0];
+  return [L.x + L.largo * Math.sin(L.angulo), L.y + L.largo * Math.cos(L.angulo)];
+}
+function ocupacionLiana(i) {
+  return animales.filter(a => a.tipo === 'mono' && (a.liana === i || a.salto?.hacia === i)).length;
+}
+function saltar(a, hacia) {
+  a.liana = -1;
+  const fin = typeof hacia === 'number' ? agarreLiana(hacia) : [hacia.x, hacia.y];
+  const dist = Math.hypot(fin[0] - a.x, fin[1] - a.y);
+  a.salto = { desde: [a.x, a.y], hacia, u: 0, dur: limitar(dist / (420 * base), .55, 1.2) };
+}
 
 /* =====================================================================
    Escenas
@@ -886,7 +962,7 @@ const ESCENAS = {
 
   jungla: {
     nombre: 'Jungla', lugar: 'la jungla', lleno: '¡La jungla está llena de animales!',
-    tipos: [['leon', 2, 'caminar'], ['elefante', 2, 'caminar'], ['jirafa', 2, 'caminar'], ['mono', 2, 'caminar'], ['loro', 1.4, 'volar']],
+    tipos: [['leon', 2, 'caminar'], ['elefante', 2, 'caminar'], ['jirafa', 2, 'caminar'], ['mono', 2, 'liana'], ['loro', 1.4, 'volar']],
     banda: H => [H * .68, H * .93],
     cielo: H => [H * .12, H * .38],
     construir(ctx, r) {
@@ -920,8 +996,45 @@ const ESCENAS = {
         for (let j = 0; j < 3; j++) triangulo(ctx, [x + (j - 1) * a * .6 - a * .3, y], [x + (j - 1) * a * .6 + a * .3, y], [x + (j - 1) * a * .9, y - a * 1.6], hsl([95, 45, 28], (r() - .5) * 8));
       }
       this.nubes = nubes(r, 4);
+      // lianas colgando de la copa de los árboles
+      const n = limitar(Math.round(W / 220), 4, 8);
+      this.lianas = [];
+      for (let i = 0; i < n; i++) {
+        this.lianas.push({
+          x: W * (.12 + .76 * (i + .5) / n) + (r() - .5) * W * .04,
+          y: -6 * base,
+          largo: H * (.3 + r() * .14),
+          w: 1.5 + r() * .4, fase: r() * TAU, amp: .05, angulo: 0
+        });
+      }
+      this.semillaCopa = Math.floor(r() * 1e6);
     },
-    detras(ctx, t, dt) { dibujarNubes(ctx, this.nubes, dt); }
+    detras(ctx, t, dt) {
+      dibujarNubes(ctx, this.nubes, dt);
+      // lianas que se balancean (más si hay un mono colgado)
+      this.lianas.forEach((L, i) => {
+        const ocupada = animales.some(a => a.tipo === 'mono' && a.liana === i);
+        L.amp += ((ocupada ? .3 : .05) - L.amp) * Math.min(1, dt * .8);
+        L.angulo = L.amp * Math.sin(t * L.w + L.fase);
+        const pts = [];
+        for (let k = 0; k <= 12; k++) {
+          const sk = k / 12, ang = L.angulo * sk;
+          pts.push([L.x + L.largo * sk * Math.sin(ang), L.y + L.largo * sk * Math.cos(ang)]);
+        }
+        ctx.strokeStyle = '#4f6b27'; ctx.lineWidth = Math.max(2, 4 * base); ctx.lineCap = 'round';
+        ctx.beginPath(); pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+        for (let k = 2; k < pts.length; k += 2) {
+          const [x, y] = pts[k], lado = k % 4 ? 1 : -1, h = 9 * base;
+          triangulo(ctx, [x, y], [x + lado * h * 1.6, y - h * .4], [x + lado * h * .5, y + h], k % 4 ? '#5f9a32' : '#4d8a2a');
+        }
+        const [ex, ey] = pts[pts.length - 1];
+        ctx.beginPath(); ctx.arc(ex, ey + 4 * base, 5 * base, 0, TAU); ctx.stroke();
+      });
+      // copa de los árboles en la parte de arriba
+      const r = semilla(this.semillaCopa);
+      for (let x = -30; x < W + 60; x += 70 * base + 20)
+        facetado(ctx, x, -8 * base + r() * 10 * base, (55 + r() * 30) * base, (34 + r() * 20) * base, [122 + r() * 22, 46, 24 + r() * 10], r, 8, .2);
+    }
   },
 
   granja: {

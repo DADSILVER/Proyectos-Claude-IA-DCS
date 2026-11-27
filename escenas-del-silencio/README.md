@@ -5,7 +5,7 @@ Fondo low-poly para proyectar en clase que reacciona al ruido del aula. Hay tres
 | Escena | Animales |
 |---|---|
 | **Pecera** | peces de varios colores, medusas y estrellas de mar (con algas, corales y burbujas) |
-| **Jungla** | leones, elefantes, jirafas, monos y loros |
+| **Jungla** | leones, elefantes, jirafas, loros y monos que se columpian y saltan de liana en liana |
 | **Granja** | gallinas, vacas, cerdos, ovejas y perros (con granero, silo y valla) |
 
 - **Silencio** → cada cierto tiempo llega un animal nuevo, hasta el máximo.
