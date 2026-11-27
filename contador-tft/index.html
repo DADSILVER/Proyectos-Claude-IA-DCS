@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<meta name="description" content="Contador manual del pool de campeones de TFT: copias que quedan y probabilidad por tienda.">
+<title>Contador TFT</title>
+<style>
+  :root {
+    --fondo: #0f1420; --panel: #171e2d; --panel2: #1e2739; --borde: #2a3550;
+    --texto: #e8ecf4; --suave: #93a0b8; --acento: #e8b54a;
+    --c1: #9aa4b1; --c2: #22b36c; --c3: #2f86e8; --c4: #b54fe4; --c5: #f0b232; --c6: #ef5a5a; --c7: #ef5a5a;
+    --ok: #36c48a; --medio: #e8b54a; --mal: #ef5a5a;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font-size: 15px; line-height: 1.4; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .contenedor { max-width: 1100px; margin: 0 auto; padding: 12px 12px 40px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  header h1 small { color: var(--suave); font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .acciones { display: flex; gap: 8px; }
+  .boton { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--panel2); font-size: 14px; }
+  .boton:hover { border-color: var(--suave); }
+  .boton.peligro { border-color: #6b2c35; }
+  .boton.peligro.confirmar { background: var(--mal); border-color: var(--mal); color: #fff; }
+  .boton.principal { background: var(--acento); border-color: var(--acento); color: #231a05; font-weight: 600; }
+
+  .bloque { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 12px; margin-top: 12px; }
+  .bloque h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bloque h2 span { color: var(--suave); font-weight: 400; font-size: 13px; }
+
+  /* Nivel */
+  .niveles { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .nivel { padding: 8px 0; border-radius: 8px; border: 1px solid var(--borde); background: var(--panel2); font-weight: 600; }
+  .nivel[aria-pressed="true"] { background: var(--acento); color: #231a05; border-color: var(--acento); }
+  .odds { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; font-size: 13px; color: var(--suave); }
+  .odds span { padding: 2px 8px; border-radius: 999px; background: var(--panel2); border-left: 3px solid var(--cc); }
+
+  /* Composición */
+  .resumen { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--suave); margin-bottom: 10px; }
+  .resumen b { color: var(--texto); }
+  .cartas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .carta { background: var(--panel2); border: 1px solid var(--borde); border-left: 4px solid var(--cc); border-radius: 12px; padding: 10px; position: relative; }
+  .carta.agotado { border-color: var(--mal); border-left-color: var(--mal); }
+  .cabeza { display: flex; align-items: center; gap: 10px; }
+  .retrato { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--cc); background: #0b0f18; object-fit: cover; flex: none; display: grid; place-items: center; font-weight: 700; color: var(--cc); font-size: 15px; overflow: hidden; }
+  .cabeza .nombre { font-weight: 600; font-size: 16px; }
+  .cabeza .rasgos { color: var(--suave); font-size: 12px; }
+  .quitar { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--suave); font-size: 18px; }
+  .quitar:hover { background: rgba(255,255,255,.06); color: var(--texto); }
+  .contadores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .cont { background: var(--panel); border-radius: 10px; padding: 6px; text-align: center; }
+  .cont .etq { font-size: 12px; color: var(--suave); }
+  .cont .fila { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-top: 2px; }
+  .cont button { height: 40px; border-radius: 9px; border: 1px solid var(--borde); background: var(--panel2); font-size: 20px; font-weight: 600; touch-action: manipulation; user-select: none; }
+  .cont button:active { transform: scale(.95); background: var(--borde); }
+  .cont b { font-size: 22px; }
+  .cont.mios b { color: var(--ok); }
+  .cont.rivales b { color: #ff9f8f; }
+  .quedan { margin-top: 10px; }
+  .quedan .linea { display: flex; justify-content: space-between; font-size: 13.5px; }
+  .quedan .linea b { font-size: 17px; }
+  .barra { height: 8px; border-radius: 999px; background: var(--panel); overflow: hidden; margin-top: 4px; }
+  .barra i { display: block; height: 100%; border-radius: 999px; }
+  .extra { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--suave); flex-wrap: wrap; }
+  .extra b { color: var(--texto); }
+  .aviso { color: var(--mal) !important; font-weight: 600; }
+  .vacio { color: var(--suave); margin: 4px 0; }
+
+  .guardadas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--borde); font-size: 13.5px; }
+  .chip button { border: 0; background: transparent; color: var(--suave); padding: 0 6px; font-size: 16px; }
+  .chip .cargar { color: var(--texto); padding: 0; font-size: 13.5px; }
+  .guardar { display: flex; gap: 6px; flex: 1 1 220px; }
+  input[type="text"], input[type="search"], select, input[type="number"] {
+    background: var(--panel2); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; min-width: 0;
+  }
+  .guardar input { flex: 1; }
+
+  /* Selector de campeones */
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filtros input[type="search"] { flex: 1 1 200px; }
+  .filtro-coste { width: 36px; height: 36px; border-radius: 9px; border: 2px solid var(--cc); background: transparent; font-weight: 700; color: var(--cc); }
+  .filtro-coste[aria-pressed="true"] { background: var(--cc); color: #10141f; }
+  .rasgos-lista { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .rasgo { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--borde); background: transparent; font-size: 12.5px; color: var(--suave); }
+  .rasgo[aria-pressed="true"] { background: var(--texto); color: var(--fondo); border-color: var(--texto); }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 10px; }
+  .campeon { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 1px solid transparent; background: var(--panel2); font-size: 12.5px; text-align: center; position: relative; }
+  .campeon .retrato { width: 52px; height: 52px; }
+  .campeon[aria-pressed="true"] { border-color: var(--acento); background: #2b2a20; }
+  .campeon[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 6px; color: var(--acento); font-weight: 700; }
+  .campeon .mini { color: var(--suave); font-size: 11px; }
+
+  .estado-datos { color: var(--suave); font-size: 13px; margin-top: 8px; }
+  .error { color: #ffb0a3; }
+
+  /* Ajustes */
+  dialog { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); border-radius: 16px; padding: 18px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 12px; }
+  dialog h4 { margin: 16px 0 6px; font-size: 14px; }
+  .campo { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 3px; text-align: center; }
+  td input { width: 100%; padding: 5px 4px; text-align: center; }
+  .nota { color: var(--suave); font-size: 12.5px; }
+  footer { margin-top: 24px; color: var(--suave); font-size: 11.5px; text-align: center; line-height: 1.5; }
+
+  @media (max-width: 520px) {
+    .contenedor { padding: 8px 8px 30px; }
+    header h1 { font-size: 18px; }
+    .cartas { grid-template-columns: 1fr; gap: 6px; }
+    .carta { padding: 8px 8px 6px; }
+    .retrato { width: 34px; height: 34px; }
+    .cabeza { gap: 8px; }
+    .cabeza .nombre { font-size: 15px; }
+    .cabeza .rasgos { font-size: 11px; }
+    .contadores { gap: 6px; margin-top: 6px; }
+    .cont { padding: 4px; }
+    .cont .fila { grid-template-columns: 40px 1fr 40px; }
+    .cont button { height: 38px; }
+    .quedan { margin-top: 6px; }
+    .extra { margin-top: 4px; }
+    .quitar { top: 2px; right: 2px; }
+    .rejilla { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+    .campeon .retrato { width: 44px; height: 44px; }
+    .nivel { padding: 7px 0; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="contenedor">
+  <header>
+    <h1>Contador TFT <small id="nombre-set"></small></h1>
+    <div class="acciones">
+      <button class="boton peligro" id="btn-nueva">Nueva partida</button>
+      <button class="boton" id="btn-ajustes" aria-label="Ajustes">⚙</button>
+    </div>
+  </header>
+
+  <section class="bloque">
+    <h2>Tu nivel <span id="texto-odds"></span></h2>
+    <div class="niveles" id="niveles"></div>
+    <div class="odds" id="odds"></div>
+  </section>
+
+  <section class="bloque">
+    <h2>Tu composición <span id="cuenta-comp"></span></h2>
+    <div class="resumen" id="resumen"></div>
+    <div class="cartas" id="cartas"></div>
+    <div class="guardadas">
+      <div class="guardar">
+        <input type="text" id="nombre-comp" placeholder="Nombre de la composición" maxlength="40">
+        <button class="boton" id="btn-guardar">Guardar</button>
+      </div>
+      <div id="lista-guardadas" style="display:contents"></div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Campeones <span>toca para añadir o quitar de tu composición</span></h2>
+    <div class="filtros">
+      <input type="search" id="buscar" placeholder="Buscar campeón o rasgo">
+      <div id="filtros-coste" style="display:flex;gap:6px"></div>
+    </div>
+    <div class="rasgos-lista" id="rasgos"></div>
+    <div class="rejilla" id="rejilla"></div>
+    <div class="estado-datos" id="estado-datos"></div>
+  </section>
+
+  <footer>
+    Contador manual: tú marcas lo que ves; la app no lee el juego.<br>
+    Datos de campeones: <a href="https://www.communitydragon.org/" style="color:inherit">Community Dragon</a>.
+    Contador TFT no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie implicado oficialmente en la producción o gestión de las propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.
+  </footer>
+</div>
+
+<dialog id="ajustes">
+  <h3>Ajustes</h3>
+  <div class="campo"><label for="aj-fuente">Datos del juego</label>
+    <select id="aj-fuente"><option value="latest">Servidores normales</option><option value="pbe">PBE (set de pruebas)</option></select></div>
+  <div class="campo"><label for="aj-idioma">Idioma de los nombres</label>
+    <select id="aj-idioma"><option value="es_es">Español</option><option value="en_us">English</option><option value="fr_fr">Français</option></select></div>
+  <div class="campo"><label for="aj-set">Set</label><select id="aj-set"></select></div>
+  <button class="boton" id="btn-actualizar">Actualizar datos ahora</button>
+  <p class="nota" id="info-datos"></p>
+
+  <h4>Copias de cada campeón en el pool</h4>
+  <table><tr><th>Coste 1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6–7</th></tr><tr id="tabla-pool"></tr></table>
+
+  <h4>Probabilidades de la tienda por nivel (%)</h4>
+  <table id="tabla-odds"></table>
+  <p class="nota">Valores por defecto: set 18. Cambian con cada set; si Riot los modifica, ajústalos aquí.</p>
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px;flex-wrap:wrap">
+    <button class="boton" id="btn-restaurar">Restaurar valores por defecto</button>
+    <button class="boton principal" id="btn-cerrar">Cerrar</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+
+/* ---------- Valores por defecto ---------- */
+const POOL_BASE = { 1: 30, 2: 25, 3: 18, 4: 10, 5: 9, 6: 9 };
+const ODDS_BASE = {
+  1: [100, 0, 0, 0, 0], 2: [100, 0, 0, 0, 0], 3: [75, 25, 0, 0, 0], 4: [55, 30, 15, 0, 0],
+  5: [45, 33, 20, 2, 0], 6: [30, 40, 25, 5, 0], 7: [19, 30, 40, 10, 1], 8: [15, 20, 32, 30, 3],
+  9: [10, 17, 25, 33, 15], 10: [5, 10, 20, 40, 25]
+};
+const HUECOS_TIENDA = 5;
+const CLAVE = 'contador-tft.estado';
+const CLAVE_DATOS = 'contador-tft.datos';
+const copia = o => JSON.parse(JSON.stringify(o));
+
+const ESTADO_BASE = {
+  fuente: 'latest', idioma: 'es_es', set: null, nivel: 7,
+  comp: [], cuentas: {}, guardadas: {},
+  pool: copia(POOL_BASE), odds: copia(ODDS_BASE),
+  filtroCoste: null, filtroRasgo: null
+};
+let st = (() => { try { return { ...copia(ESTADO_BASE), ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch { return copia(ESTADO_BASE); } })();
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(st)); } catch { /* sin almacenamiento */ } };
+let datos = (() => { try { return JSON.parse(localStorage.getItem(CLAVE_DATOS) || 'null'); } catch { return null; } })();
+
+const $ = id => document.getElementById(id);
+const el = (etiqueta, clase, texto) => { const e = document.createElement(etiqueta); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; };
+
+/* ---------- Datos de Community Dragon ---------- */
+const urlDatos = (fuente, idioma) => `https://raw.communitydragon.org/${fuente}/cdragon/tft/${idioma}.json`;
+const urlIcono = (ruta, fuente) => ruta ? `https://raw.communitydragon.org/${fuente}/game/${ruta.toLowerCase().replace(/\.(tex|dds)$/, '.png')}` : '';
+
+function procesar(json, fuente) {
+  const origen = [];
+  if (Array.isArray(json.setData)) for (const s of json.setData) {
+    const m = /^TFTSet(\d+)$/.exec(s.mutator || '');
+    if (m) origen.push([Number(m[1]), s.name, s.champions]);
+  }
+  if (!origen.length && json.sets) for (const [k, s] of Object.entries(json.sets)) origen.push([Number(k), s.name, s.champions]);
+
+  const filtrar = (n, lista, conPrefijo) => {
+    const vistos = new Set(), salida = [];
+    for (const c of lista || []) {
+      if (!c || !c.apiName || vistos.has(c.apiName)) continue;
+      if (!(c.cost >= 1 && c.cost <= 7) || !Array.isArray(c.traits) || !c.traits.length) continue;
+      if (conPrefijo && !c.apiName.startsWith(`TFT${n}_`)) continue;
+      vistos.add(c.apiName);
+      salida.push({ id: c.apiName, n: c.name, c: c.cost, t: c.traits, i: urlIcono(c.squareIcon || c.tileIcon || c.icon, fuente) });
+    }
+    return salida;
+  };
+  const sets = {};
+  for (const [n, nombre, lista] of origen) {
+    let campeones = filtrar(n, lista, true);
+    if (campeones.length < 15) campeones = filtrar(n, lista, false);
+    if (campeones.length < 15) continue;
+    if (!sets[n] || sets[n].campeones.length < campeones.length) {
+      campeones.sort((a, b) => a.c - b.c || a.n.localeCompare(b.n));
+      sets[n] = { nombre: nombre || `Set ${n}`, campeones };
+    }
+  }
+  return sets;
+}
+
+async function descargarDatos() {
+  const clave = `${st.fuente}/${st.idioma}`;
+  $('estado-datos').className = 'estado-datos';
+  $('estado-datos').textContent = 'Descargando la lista de campeones (≈4 MB, solo la primera vez)…';
+  try {
+    const r = await fetch(urlDatos(st.fuente, st.idioma), { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const sets = procesar(await r.json(), st.fuente);
+    if (!Object.keys(sets).length) throw new Error('no se encontraron campeones');
+    datos = { clave, sets, fecha: new Date().toISOString() };
+    try { localStorage.setItem(CLAVE_DATOS, JSON.stringify(datos)); } catch { /* demasiado grande */ }
+    const maximo = Math.max(...Object.keys(sets).map(Number));
+    if (!st.set || !sets[st.set] || Number(st.set) < maximo) st.set = maximo;
+    guardar();
+    $('estado-datos').textContent = '';
+  } catch (e) {
+    $('estado-datos').className = 'estado-datos error';
+    $('estado-datos').textContent = `No se pudo descargar la lista de campeones (${e.message}). Revisa la conexión y pulsa «Actualizar datos» en ajustes.`;
+  }
+  pintarTodo();
+}
+
+const setActual = () => datos?.sets?.[st.set];
+const campeones = () => setActual()?.campeones || [];
+const porId = id => campeones().find(c => c.id === id);
+
+/* ---------- Cálculos ---------- */
+const poolDe = coste => Number(st.pool[Math.min(coste, 6)] ?? 9);
+const cuenta = id => st.cuentas[id] || { m: 0, r: 0 };
+const quedan = c => Math.max(0, poolDe(c.c) - cuenta(c.id).m - cuenta(c.id).r);
+const oddsNivel = coste => coste <= 5 ? (st.odds[st.nivel]?.[coste - 1] ?? 0) / 100 : 0;
+function quedanDeCoste(coste) {
+  return campeones().filter(c => c.c === coste).reduce((s, c) => s + quedan(c), 0);
+}
+// Probabilidad de que un hueco de la tienda sea este campeón
+function probHueco(c) {
+  const total = quedanDeCoste(c.c);
+  return total ? oddsNivel(c.c) * quedan(c) / total : 0;
+}
+const probTienda = p => 1 - Math.pow(1 - p, HUECOS_TIENDA);
+const pct = p => p >= .995 ? '99%' : p > 0 && p < .01 ? '<1%' : `${Math.round(p * 100)}%`;
+function oroPara50(pT) {
+  if (pT <= 0) return null;
+  if (pT >= .5) return 0;
+  return Math.ceil(Math.log(.5) / Math.log(1 - pT)) * 2;
+}
+
+/* ---------- Pintado ---------- */
+const colorCoste = c => `var(--c${Math.min(c, 7)})`;
+
+function retrato(c) {
+  const caja = el('div', 'retrato');
+  caja.style.setProperty('--cc', colorCoste(c.c));
+  if (c.i) {
+    const img = new Image();
+    img.alt = ''; img.loading = 'lazy'; img.src = c.i;
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+    img.onerror = () => { img.remove(); caja.textContent = c.n.slice(0, 2); };
+    caja.append(img);
+  } else caja.textContent = c.n.slice(0, 2);
+  return caja;
+}
+
+function pintarNivel() {
+  const cont = $('niveles');
+  cont.replaceChildren();
+  for (let n = 1; n <= 10; n++) {
+    const b = el('button', 'nivel', n);
+    b.setAttribute('aria-pressed', st.nivel === n);
+    b.addEventListener('click', () => { st.nivel = n; guardar(); pintarTodo(); });
+    cont.append(b);
+  }
+  const odds = $('odds');
+  odds.replaceChildren();
+  (st.odds[st.nivel] || []).forEach((v, i) => {
+    const s = el('span', null, `${i + 1}💰 ${v}%`);
+    s.style.setProperty('--cc', colorCoste(i + 1));
+    odds.append(s);
+  });
+}
+
+function pintarComposicion() {
+  const lista = st.comp.map(porId).filter(Boolean).sort((a, b) => a.c - b.c || a.n.localeCompare(b.n));
+  $('cuenta-comp').textContent = lista.length ? `${lista.length} campeones` : '';
+  const cartas = $('cartas');
+  cartas.replaceChildren();
+  if (!lista.length) {
+    cartas.append(el('p', 'vacio', 'Elige campeones en la lista de abajo para montar tu composición.'));
+    $('resumen').replaceChildren();
+    return;
+  }
+  let sumaHueco = 0, quedanTotal = 0, poolTotal = 0;
+  for (const c of lista) {
+    const k = cuenta(c.id), q = quedan(c), p = poolDe(c.c);
+    const pH = probHueco(c), pT = probTienda(pH), oro = oroPara50(pT);
+    sumaHueco += pH; quedanTotal += q; poolTotal += p;
+
+    const carta = el('div', 'carta' + (q === 0 ? ' agotado' : ''));
+    carta.style.setProperty('--cc', colorCoste(c.c));
+    const cab = el('div', 'cabeza');
+    const txt = el('div');
+    txt.append(el('div', 'nombre', `${c.n}`), el('div', 'rasgos', `${c.c}💰 · ${c.t.join(' · ')}`));
+    cab.append(retrato(c), txt);
+    const quitar = el('button', 'quitar', '×');
+    quitar.title = 'Quitar de la composición';
+    quitar.addEventListener('click', () => alternarComp(c.id));
+
+    const conts = el('div', 'contadores');
+    for (const [campo, nombre, clase] of [['m', 'Míos', 'mios'], ['r', 'Rivales', 'rivales']]) {
+      const caja = el('div', 'cont ' + clase);
+      caja.append(el('div', 'etq', nombre));
+      const fila = el('div', 'fila');
+      const menos = el('button', null, '−'), mas = el('button', null, '+');
+      menos.setAttribute('aria-label', `${nombre}: quitar una copia de ${c.n}`);
+      mas.setAttribute('aria-label', `${nombre}: añadir una copia de ${c.n}`);
+      menos.addEventListener('click', () => cambiar(c.id, campo, -1));
+      mas.addEventListener('click', () => cambiar(c.id, campo, +1));
+      fila.append(menos, el('b', null, k[campo]), mas);
+      caja.append(fila);
+      conts.append(caja);
+    }
+
+    const qd = el('div', 'quedan');
+    const linea = el('div', 'linea');
+    const izq = el('span'); izq.append('Quedan ', el('b', null, q), ` / ${p}`);
+    linea.append(izq, el('span', null, `${pct(pT)} por tienda`));
+    const barra = el('div', 'barra'), relleno = el('i');
+    relleno.style.width = `${(q / p) * 100}%`;
+    relleno.style.background = q / p > .5 ? 'var(--ok)' : q / p > .25 ? 'var(--medio)' : 'var(--mal)';
+    barra.append(relleno);
+    qd.append(linea, barra);
+
+    const extra = el('div', 'extra');
+    const faltan3 = Math.max(0, 9 - k.m), faltan2 = Math.max(0, 3 - k.m);
+    const estrella = el('span');
+    if (faltan2 > 0) {
+      estrella.append('★★: faltan ', el('b', null, faltan2));
+      if (q < faltan2) estrella.className = 'aviso';
+    } else if (faltan3 > 0) {
+      estrella.append('★★★: faltan ', el('b', null, faltan3));
+      if (q < faltan3) { estrella.className = 'aviso'; estrella.append(' · ¡imposible!'); }
+    } else estrella.append('★★★ completo');
+    extra.append(estrella, el('span', null, oro == null ? 'no sale a este nivel' : oro === 0 ? '' : `~${oro} oro para 50%`));
+
+    carta.append(quitar, cab, conts, qd, extra);
+    cartas.append(carta);
+  }
+  const resumen = $('resumen');
+  resumen.replaceChildren();
+  const r1 = el('span'); r1.append('Quedan ', el('b', null, quedanTotal), ` de ${poolTotal} copias`);
+  const r2 = el('span'); r2.append('Ver al menos uno por tienda: ', el('b', null, pct(probTienda(Math.min(1, sumaHueco)))));
+  resumen.append(r1, r2);
+}
+
+function pintarGuardadas() {
+  const cont = $('lista-guardadas');
+  cont.replaceChildren();
+  for (const [nombre, ids] of Object.entries(st.guardadas)) {
+    const chip = el('span', 'chip');
+    const cargar = el('button', 'cargar', `${nombre} (${ids.length})`);
+    cargar.title = 'Cargar esta composición';
+    cargar.addEventListener('click', () => { st.comp = ids.filter(id => porId(id)); guardar(); pintarTodo(); });
+    const borrar = el('button', null, '×');
+    borrar.title = 'Borrar';
+    borrar.addEventListener('click', () => { delete st.guardadas[nombre]; guardar(); pintarGuardadas(); });
+    chip.append(cargar, borrar);
+    cont.append(chip);
+  }
+}
+
+function pintarSelector() {
+  const todos = campeones();
+  // filtros de coste
+  const fc = $('filtros-coste');
+  fc.replaceChildren();
+  const costes = [...new Set(todos.map(c => c.c))].sort((a, b) => a - b);
+  for (const coste of costes) {
+    const b = el('button', 'filtro-coste', coste);
+    b.style.setProperty('--cc', colorCoste(coste));
+    b.setAttribute('aria-pressed', st.filtroCoste === coste);
+    b.title = `Solo coste ${coste}`;
+    b.addEventListener('click', () => { st.filtroCoste = st.filtroCoste === coste ? null : coste; guardar(); pintarSelector(); });
+    fc.append(b);
+  }
+  // rasgos
+  const rasgos = [...new Set(todos.flatMap(c => c.t))].sort((a, b) => a.localeCompare(b));
+  const rl = $('rasgos');
+  rl.replaceChildren();
+  for (const r of rasgos) {
+    const b = el('button', 'rasgo', r);
+    b.setAttribute('aria-pressed', st.filtroRasgo === r);
+    b.addEventListener('click', () => { st.filtroRasgo = st.filtroRasgo === r ? null : r; guardar(); pintarSelector(); });
+    rl.append(b);
+  }
+  // rejilla
+  const q = $('buscar').value.trim().toLocaleLowerCase();
+  const rejilla = $('rejilla');
+  rejilla.replaceChildren();
+  const visibles = todos.filter(c =>
+    (!st.filtroCoste || c.c === st.filtroCoste) &&
+    (!st.filtroRasgo || c.t.includes(st.filtroRasgo)) &&
+    (!q || c.n.toLocaleLowerCase().includes(q) || c.t.some(t => t.toLocaleLowerCase().includes(q))));
+  for (const c of visibles) {
+    const b = el('button', 'campeon');
+    b.setAttribute('aria-pressed', st.comp.includes(c.id));
+    b.title = `${c.n} · ${c.c}💰 · ${c.t.join(', ')}`;
+    b.append(retrato(c), el('span', null, c.n));
+    const k = cuenta(c.id);
+    if (k.m || k.r) b.append(el('span', 'mini', `quedan ${quedan(c)}`));
+    b.addEventListener('click', () => alternarComp(c.id));
+    rejilla.append(b);
+  }
+  if (!todos.length && !$('estado-datos').textContent) $('estado-datos').textContent = 'Cargando campeones…';
+  if (todos.length && !visibles.length) rejilla.append(el('p', 'vacio', 'Ningún campeón coincide con el filtro.'));
+}
+
+function pintarAjustes() {
+  $('aj-fuente').value = st.fuente;
+  $('aj-idioma').value = st.idioma;
+  const sel = $('aj-set');
+  sel.replaceChildren();
+  for (const n of Object.keys(datos?.sets || {}).map(Number).sort((a, b) => b - a))
+    sel.add(new Option(`Set ${n} · ${datos.sets[n].nombre} (${datos.sets[n].campeones.length})`, n));
+  sel.value = st.set ?? '';
+  $('info-datos').textContent = datos?.fecha ? `Datos descargados el ${new Date(datos.fecha).toLocaleString('es-ES')}.` : '';
+  const filaPool = $('tabla-pool');
+  filaPool.replaceChildren();
+  for (const coste of [1, 2, 3, 4, 5, 6]) {
+    const td = el('td'), inp = el('input');
+    inp.type = 'number'; inp.min = 0; inp.max = 99; inp.value = st.pool[coste];
+    inp.addEventListener('change', () => { st.pool[coste] = Math.max(0, Number(inp.value) || 0); guardar(); pintarTodo(false); });
+    td.append(inp); filaPool.append(td);
+  }
+  const tabla = $('tabla-odds');
+  tabla.replaceChildren();
+  const cab = el('tr');
+  ['Nivel', '1', '2', '3', '4', '5'].forEach(t => cab.append(el('th', null, t)));
+  tabla.append(cab);
+  for (let n = 1; n <= 10; n++) {
+    const tr = el('tr');
+    tr.append(el('th', null, n));
+    for (let i = 0; i < 5; i++) {
+      const td = el('td'), inp = el('input');
+      inp.type = 'number'; inp.min = 0; inp.max = 100; inp.value = st.odds[n][i];
+      inp.addEventListener('change', () => { st.odds[n][i] = Math.max(0, Math.min(100, Number(inp.value) || 0)); guardar(); pintarTodo(false); });
+      td.append(inp); tr.append(td);
+    }
+    tabla.append(tr);
+  }
+}
+
+function pintarTodo(conAjustes = true) {
+  const s = setActual();
+  $('nombre-set').textContent = s ? `Set ${st.set} · ${s.nombre}` : '';
+  pintarNivel();
+  pintarComposicion();
+  pintarGuardadas();
+  pintarSelector();
+  if (conAjustes) pintarAjustes();
+}
+
+/* ---------- Acciones ---------- */
+function alternarComp(id) {
+  st.comp = st.comp.includes(id) ? st.comp.filter(x => x !== id) : [...st.comp, id];
+  guardar();
+  pintarComposicion();
+  pintarSelector();
+}
+function cambiar(id, campo, delta) {
+  const c = porId(id);
+  const k = { ...cuenta(id) };
+  const otro = campo === 'm' ? k.r : k.m;
+  k[campo] = Math.max(0, Math.min(poolDe(c.c) - otro, k[campo] + delta));
+  st.cuentas[id] = k;
+  guardar();
+  pintarComposicion();
+}
+
+let confirmando = null;
+$('btn-nueva').addEventListener('click', () => {
+  const b = $('btn-nueva');
+  if (!confirmando) {
+    b.classList.add('confirmar'); b.textContent = '¿Seguro? Toca otra vez';
+    confirmando = setTimeout(() => { b.classList.remove('confirmar'); b.textContent = 'Nueva partida'; confirmando = null; }, 3000);
+    return;
+  }
+  clearTimeout(confirmando); confirmando = null;
+  b.classList.remove('confirmar'); b.textContent = 'Nueva partida';
+  st.cuentas = {}; st.nivel = 3;
+  guardar(); pintarTodo(false);
+});
+$('btn-guardar').addEventListener('click', () => {
+  const nombre = $('nombre-comp').value.trim();
+  if (!nombre || !st.comp.length) { $('nombre-comp').focus(); return; }
+  st.guardadas[nombre] = [...st.comp];
+  $('nombre-comp').value = '';
+  guardar(); pintarGuardadas();
+});
+$('nombre-comp').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-guardar').click(); });
+$('buscar').addEventListener('input', pintarSelector);
+$('btn-ajustes').addEventListener('click', () => { pintarAjustes(); $('ajustes').showModal(); });
+$('btn-cerrar').addEventListener('click', () => $('ajustes').close());
+$('aj-set').addEventListener('change', e => { st.set = Number(e.target.value); st.comp = []; st.cuentas = {}; st.filtroRasgo = null; guardar(); pintarTodo(); });
+$('aj-fuente').addEventListener('change', e => { st.fuente = e.target.value; st.set = null; guardar(); descargarDatos(); });
+$('aj-idioma').addEventListener('change', e => { st.idioma = e.target.value; guardar(); descargarDatos(); });
+$('btn-actualizar').addEventListener('click', descargarDatos);
+$('btn-restaurar').addEventListener('click', () => { st.pool = copia(POOL_BASE); st.odds = copia(ODDS_BASE); guardar(); pintarTodo(); });
+
+/* ---------- Arranque ---------- */
+pintarTodo();
+const caducados = !datos || datos.clave !== `${st.fuente}/${st.idioma}` || (Date.now() - new Date(datos.fecha)) > 12 * 3600e3;
+if (caducados) descargarDatos();
+</script>
+</body>
+</html>
