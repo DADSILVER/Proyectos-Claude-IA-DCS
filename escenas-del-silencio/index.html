@@ -47,6 +47,14 @@
     opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none;
   }
   .rotulo.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .rotulo small { display: block; text-align: center; font-size: .62em; font-weight: 500; opacity: .85; margin-top: 2px; }
+  .idiomas { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+  .idioma {
+    padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .06); color: var(--texto); font: inherit; font-size: 15px; cursor: pointer;
+  }
+  .idioma[aria-pressed="true"] { background: #ffe28a; color: #2a2210; border-color: #ffe28a; font-weight: 600; }
+  .subtitulo { margin: 14px 0 4px; font-size: 14px; color: rgba(253, 251, 245, .7); }
 
   .barra {
     position: fixed; top: 0; left: 0; right: 0;
@@ -142,7 +150,7 @@
     <div class="pastilla" role="status"><span class="punto"></span><span><span id="texto-estado">En pausa</span><span class="detalle" id="detalle-estado"></span></span></div>
     <div class="derecha">
       <div class="pastilla contador" title="Animales en la escena / máximo">
-        <span><span class="texto">Animales: </span><b id="contador">0</b> / <span id="maximo">12</span></span>
+        <span><span class="texto" id="texto-animales">Animales: </span><b id="contador">0</b> / <span id="maximo">12</span></span>
         <div class="proximo" title="Próximo animal"><div id="proximo"></div></div>
       </div>
       <button class="boton-icono ocultable" id="btn-ajustes" title="Ajustes (A)" aria-label="Ajustes">
@@ -213,6 +221,14 @@
     <div class="campo fila">
       <input type="checkbox" id="aj-avisos"><label for="aj-avisos">Avisar cuando llega o se va un animal</label>
     </div>
+    <div class="campo">
+      <label for="aj-idioma">Idioma de la clase</label>
+      <select id="aj-idioma"></select>
+      <div class="ayuda">Cambia lo que ven los alumnos: estado, avisos de animales y contador.</div>
+    </div>
+    <div class="campo fila">
+      <input type="checkbox" id="aj-romanizacion"><label for="aj-romanizacion">Mostrar pinyin / rōmaji (chino y japonés)</label>
+    </div>
     <div class="campo" id="campo-demo" hidden>
       <label for="aj-demo">Ruido simulado (modo demostración)</label>
       <input type="range" id="aj-demo" min="0" max="100" step="1" value="10">
@@ -230,6 +246,8 @@
       <h1>Escenas del silencio</h1>
       <p>Proyecta esta página en clase. Mientras haya silencio irán llegando animales. Con murmullo no llega nadie, y si hay mucho ruido, los animales se asustan y se van poco a poco.</p>
       <div class="escenas" id="escenas"></div>
+      <p class="subtitulo">Idioma de la clase</p>
+      <div class="idiomas" id="idiomas"></div>
       <p class="nota">Atajos: <b>F</b> pantalla completa · <b>A</b> ajustes · <b>N</b> añadir animal · <b>espacio</b> pausa.</p>
       <p class="error" id="error"></p>
       <div class="acciones">
@@ -1095,7 +1113,7 @@ const ESCENAS = {
    Estado, ajustes y sonido
    ===================================================================== */
 const CLAVE = 'escenas-del-silencio.ajustes';
-const AJUSTES_BASE = { escena: 'pecera', llegada: 20, salida: 4, maximo: 12, umbral: 40, medidor: true, avisos: true };
+const AJUSTES_BASE = { escena: 'pecera', llegada: 20, salida: 4, maximo: 12, umbral: 40, medidor: true, avisos: true, idioma: 'es', romanizacion: true };
 const MARGEN_RUIDO = 18;
 const ajustes = (() => { try { return { ...AJUSTES_BASE, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch { return { ...AJUSTES_BASE }; } })();
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(ajustes)); } catch { /* sin almacenamiento */ } };
@@ -1163,7 +1181,7 @@ function anadirAnimal() {
   };
   a.comp.crear(a, escena);
   animales.push(a);
-  avisar(`¡Ha llegado ${MODELOS[tipo].nombre}!`);
+  avisar(idioma().llega(idioma().nombres[tipo]));
   actualizarContador();
 }
 
@@ -1172,16 +1190,98 @@ function espantarAnimal() {
   if (!quedan.length) return;
   const a = elegir(quedan);
   a.estado = 'saliendo';
-  avisar(`¡Qué susto! Se va ${MODELOS[a.tipo].nombre}`);
+  avisar(idioma().seVa(idioma().nombres[a.tipo]));
   actualizarContador();
 }
 
+/* =====================================================================
+   Idiomas de la clase (lo que ven los alumnos)
+   En chino y japonés cada texto es [escritura, romanización]
+   ===================================================================== */
+const may = t => t.charAt(0).toUpperCase() + t.slice(1);
+const NB = ' '; // espacio fino del francés antes de ! y :
+const IDIOMAS = {
+  es: {
+    nombre: 'Español', lang: 'es', shhh: 'Shhh…', animales: 'Animales: ',
+    estados: { silencio: ['Silencio', ': van llegando animales…'], murmullo: ['Murmullo', ': no llega nadie'], ruido: ['¡Demasiado ruido!', ' Los animales se asustan'], pausa: ['En pausa', ''] },
+    lleno: { pecera: '¡La pecera está llena!', jungla: '¡La jungla está llena de animales!', granja: '¡La granja está completa!' },
+    nombres: { pez: 'un pez', medusa: 'una medusa', estrella: 'una estrella de mar', leon: 'un león', elefante: 'un elefante', jirafa: 'una jirafa', mono: 'un mono', loro: 'un loro', gallina: 'una gallina', vaca: 'una vaca', cerdo: 'un cerdo', oveja: 'una oveja', perro: 'un perro' },
+    llega: n => `¡Ha llegado ${n}!`,
+    seVa: n => `¡Qué susto! Se va ${n}`
+  },
+  en: {
+    nombre: 'English', lang: 'en', shhh: 'Shhh…', animales: 'Animals: ',
+    estados: { silencio: ['Silence', ': animals are coming…'], murmullo: ['A little noise', ': nobody is coming'], ruido: ['Too noisy!', ' The animals are scared'], pausa: ['Paused', ''] },
+    lleno: { pecera: 'The aquarium is full!', jungla: 'The jungle is full of animals!', granja: 'The farm is full!' },
+    nombres: { pez: 'a fish', medusa: 'a jellyfish', estrella: 'a starfish', leon: 'a lion', elefante: 'an elephant', jirafa: 'a giraffe', mono: 'a monkey', loro: 'a parrot', gallina: 'a hen', vaca: 'a cow', cerdo: 'a pig', oveja: 'a sheep', perro: 'a dog' },
+    llega: n => `${may(n)} has arrived!`,
+    seVa: n => `Oh no! ${may(n)} is leaving!`
+  },
+  fr: {
+    nombre: 'Français', lang: 'fr', shhh: 'Chut…', animales: `Animaux${NB}: `,
+    estados: { silencio: ['Silence', `${NB}: les animaux arrivent…`], murmullo: ['Un peu de bruit', `${NB}: personne ne vient`], ruido: [`Trop de bruit${NB}!`, ' Les animaux ont peur'], pausa: ['En pause', ''] },
+    lleno: { pecera: `L’aquarium est plein${NB}!`, jungla: `La jungle est pleine d’animaux${NB}!`, granja: `La ferme est pleine${NB}!` },
+    nombres: { pez: 'un poisson', medusa: 'une méduse', estrella: 'une étoile de mer', leon: 'un lion', elefante: 'un éléphant', jirafa: 'une girafe', mono: 'un singe', loro: 'un perroquet', gallina: 'une poule', vaca: 'une vache', cerdo: 'un cochon', oveja: 'un mouton', perro: 'un chien' },
+    llega: n => `Voici ${n}${NB}!`,
+    seVa: n => `Oh là là${NB}! ${may(n)} s’en va${NB}!`
+  },
+  zh: {
+    nombre: '中文', lang: 'zh-CN', shhh: '嘘…', animales: '动物：',
+    estados: { silencio: ['安静', '：动物们来了…'], murmullo: ['有点吵', '：没有动物来'], ruido: ['太吵了！', ' 动物们被吓到了'], pausa: ['暂停', ''] },
+    lleno: { pecera: ['鱼缸满了！', 'Yúgāng mǎn le!'], jungla: ['丛林里都是动物！', 'Cónglín lǐ dōu shì dòngwù!'], granja: ['农场满了！', 'Nóngchǎng mǎn le!'] },
+    nombres: {
+      pez: ['一条鱼', 'yì tiáo yú'], medusa: ['一只水母', 'yì zhī shuǐmǔ'], estrella: ['一只海星', 'yì zhī hǎixīng'],
+      leon: ['一头狮子', 'yì tóu shīzi'], elefante: ['一头大象', 'yì tóu dàxiàng'], jirafa: ['一只长颈鹿', 'yì zhī chángjǐnglù'],
+      mono: ['一只猴子', 'yì zhī hóuzi'], loro: ['一只鹦鹉', 'yì zhī yīngwǔ'],
+      gallina: ['一只母鸡', 'yì zhī mǔjī'], vaca: ['一头奶牛', 'yì tóu nǎiniú'], cerdo: ['一头猪', 'yì tóu zhū'],
+      oveja: ['一只绵羊', 'yì zhī miányáng'], perro: ['一只狗', 'yì zhī gǒu']
+    },
+    llega: ([h, p]) => [`来了${h}！`, `Lái le ${p}!`],
+    seVa: ([h, p]) => [`${h}跑掉了！`, `${may(p)} pǎo diào le!`]
+  },
+  ja: {
+    nombre: '日本語', lang: 'ja', shhh: 'しーっ…', animales: 'どうぶつ：',
+    estados: { silencio: ['しずか', '：どうぶつがくるよ…'], murmullo: ['すこしうるさい', '：だれもこないよ'], ruido: ['うるさすぎる！', ' どうぶつがこわがっているよ'], pausa: ['一時停止', ''] },
+    lleno: { pecera: ['すいそうがいっぱい！', 'Suisō ga ippai!'], jungla: ['ジャングルがどうぶつでいっぱい！', 'Janguru ga dōbutsu de ippai!'], granja: ['のうじょうがいっぱい！', 'Nōjō ga ippai!'] },
+    nombres: {
+      pez: ['さかな', 'sakana'], medusa: ['クラゲ', 'kurage'], estrella: ['ヒトデ', 'hitode'],
+      leon: ['ライオン', 'raion'], elefante: ['ぞう', 'zō'], jirafa: ['キリン', 'kirin'],
+      mono: ['さる', 'saru'], loro: ['オウム', 'ōmu'],
+      gallina: ['にわとり', 'niwatori'], vaca: ['うし', 'ushi'], cerdo: ['ぶた', 'buta'],
+      oveja: ['ひつじ', 'hitsuji'], perro: ['いぬ', 'inu']
+    },
+    llega: ([h, r]) => [`${h}がきたよ！`, `${may(r)} ga kita yo!`],
+    seVa: ([h, r]) => [`${h}がにげちゃった！`, `${may(r)} ga nigechatta!`]
+  }
+};
+const idioma = () => IDIOMAS[ajustes.idioma] || IDIOMAS.es;
+const comoPar = x => Array.isArray(x) ? x : [x, null];
+
+function aplicarIdioma() {
+  const i = idioma();
+  document.documentElement.lang = i.lang;
+  document.querySelector('.aviso').textContent = i.shhh;
+  $('texto-animales').textContent = i.animales;
+  const e = estado; estado = ''; ponerEstado(e || 'pausa');
+  for (const b of document.querySelectorAll('.idioma')) b.setAttribute('aria-pressed', b.dataset.id === ajustes.idioma);
+  $('aj-idioma').value = ajustes.idioma;
+  if (avisoLleno) { avisoLleno = false; $('rotulo').classList.remove('visible'); }
+}
+
 let temporizadorAviso = null;
-function avisar(texto, fijo = false) {
+let avisoLleno = false;
+function avisar(mensaje, fijo = false) {
   if (!ajustes.avisos && !fijo) return;
+  const [texto, romanizacion] = comoPar(mensaje);
   const r = $('rotulo');
-  r.textContent = texto;
+  r.replaceChildren(document.createTextNode(texto));
+  if (romanizacion && ajustes.romanizacion) {
+    const s = document.createElement('small');
+    s.textContent = romanizacion;
+    r.append(s);
+  }
   r.classList.add('visible');
+  avisoLleno = fijo;
   clearTimeout(temporizadorAviso);
   if (!fijo) temporizadorAviso = setTimeout(() => r.classList.remove('visible'), 2600);
 }
@@ -1213,18 +1313,13 @@ function leerNivel() {
 }
 const clasificar = n => n < ajustes.umbral ? 'silencio' : n < ajustes.umbral + MARGEN_RUIDO ? 'murmullo' : 'ruido';
 
-const TEXTOS = {
-  silencio: ['Silencio', ': van llegando animales…'],
-  murmullo: ['Murmullo', ': no llega nadie'],
-  ruido: ['¡Demasiado ruido!', ' Los animales se asustan'],
-  pausa: ['En pausa', '']
-};
 function ponerEstado(nuevo) {
   if (nuevo === estado) return;
   estado = nuevo;
   document.body.dataset.estado = nuevo;
-  $('texto-estado').textContent = TEXTOS[nuevo][0];
-  $('detalle-estado').textContent = TEXTOS[nuevo][1];
+  const [corto, detalle] = idioma().estados[nuevo];
+  $('texto-estado').textContent = corto;
+  $('detalle-estado').textContent = detalle;
   if (nuevo === 'ruido') acumRuido = ajustes.salida * .6; // el primero se va enseguida
 }
 
@@ -1270,8 +1365,8 @@ function bucle(ahora) {
   const lleno = presentes >= ajustes.maximo;
   $('proximo').style.width = `${lleno ? 100 : (acumSilencio / ajustes.llegada) * 100}%`;
   const r = $('rotulo');
-  if (lleno && estado === 'silencio' && !r.classList.contains('visible')) avisar(escena.lleno, true);
-  if (!lleno && r.textContent === escena.lleno) r.classList.remove('visible');
+  if (lleno && estado === 'silencio' && !r.classList.contains('visible')) avisar(idioma().lleno[ajustes.escena], true);
+  if (!lleno && avisoLleno) { avisoLleno = false; r.classList.remove('visible'); }
 
   // Dibujo
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1329,6 +1424,7 @@ function aplicarAjustes() {
   $('valor-umbral').textContent = ajustes.umbral;
   $('aj-medidor').checked = ajustes.medidor;
   $('aj-avisos').checked = ajustes.avisos;
+  $('aj-romanizacion').checked = ajustes.romanizacion;
   document.body.classList.toggle('sin-medidor', !ajustes.medidor);
   $('marca-silencio').style.left = `${ajustes.umbral}%`;
   $('marca-ruido').style.left = `${Math.min(100, ajustes.umbral + MARGEN_RUIDO)}%`;
@@ -1374,6 +1470,18 @@ function prepararInterfaz() {
   $('aj-umbral').addEventListener('input', e => { ajustes.umbral = Number(e.target.value); guardar(); aplicarAjustes(); });
   $('aj-medidor').addEventListener('change', e => { ajustes.medidor = e.target.checked; guardar(); aplicarAjustes(); });
   $('aj-avisos').addEventListener('change', e => { ajustes.avisos = e.target.checked; guardar(); });
+  $('aj-romanizacion').addEventListener('change', e => { ajustes.romanizacion = e.target.checked; guardar(); });
+  const cambiarIdioma = id => { ajustes.idioma = id; guardar(); aplicarIdioma(); };
+  for (const [id, i] of Object.entries(IDIOMAS)) {
+    $('aj-idioma').add(new Option(i.nombre, id));
+    const b = document.createElement('button');
+    b.className = 'idioma'; b.dataset.id = id; b.textContent = i.nombre;
+    b.lang = i.lang;
+    b.addEventListener('click', () => cambiarIdioma(id));
+    $('idiomas').append(b);
+  }
+  $('aj-idioma').addEventListener('change', e => cambiarIdioma(e.target.value));
+  aplicarIdioma();
   $('btn-calibrar').addEventListener('click', () => { if (!calibrando) { calibrando = { hasta: performance.now() + 5000, suma: 0, n: 0 }; $('btn-calibrar').disabled = true; } });
   $('btn-anadir').addEventListener('click', anadirAnimal);
   $('btn-vaciar').addEventListener('click', () => { animales.forEach(a => { a.estado = 'saliendo'; }); actualizarContador(); });

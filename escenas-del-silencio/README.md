@@ -16,6 +16,20 @@ Abrir: <https://dadsilver.github.io/Proyectos-Claude-IA-DCS/escenas-del-silencio
 
 Para abrir directamente una escena: `#pecera`, `#jungla` o `#granja` al final del enlace.
 
+## Idiomas de la clase
+
+Lo que ven los alumnos (estado, «Shhh…», contador y avisos como «¡Ha llegado una jirafa!») se puede poner en **español, inglés, francés, chino o japonés**. En chino y japonés el aviso lleva debajo el pinyin o el rōmaji (se puede ocultar en Ajustes).
+
+| Idioma | Ejemplo |
+|---|---|
+| Español | ¡Ha llegado una jirafa! |
+| English | A giraffe has arrived! |
+| Français | Voici une girafe ! |
+| 中文 | 来了一只长颈鹿！ *(Lái le yì zhī chángjǐnglù!)* |
+| 日本語 | キリンがきたよ！ *(Kirin ga kita yo!)* |
+
+El idioma se elige en la pantalla de inicio o en **Ajustes → Idioma de la clase**. Los ajustes del profesor siguen en español.
+
 ## Cómo usarlo
 
 1. Abre la página en el ordenador del proyector y elige la escena.
@@ -36,6 +50,8 @@ Atajos: **F** pantalla completa · **A** ajustes · **N** añadir animal · **es
 | Umbral de silencio | deslizador + calibración automática |
 | Medidor de ruido | mostrar / ocultar |
 | Avisos de llegada y salida | sí / no |
+| Idioma de la clase | español, inglés, francés, chino, japonés |
+| Pinyin / rōmaji | mostrar / ocultar |
 
 Los ajustes se guardan en el navegador. **Probar sin micrófono** abre un modo demostración con un deslizador de ruido simulado.
 
